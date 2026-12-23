@@ -233,6 +233,11 @@ for end in (0, -1):
     q = w4['pts'][end]; h_ = min(B, key=lambda b: b['poly'].distance(Point(q)))
     if h_['poly'].distance(Point(q)) < 3 and not any(math.dist(q, w['pts'][k]) < .5 for w in JOIN for k in (0, -1)): l_ = math.hypot(h_['x']-q[0], h_['y']-q[1]); e_ = (q[0]+(h_['x']-q[0])/l_*4, q[1]+(h_['y']-q[1])/l_*4); w4['pts'] = [e_]+w4['pts'] if end == 0 else w4['pts']+[e_]; print('hasar 4 evə uzadıldı')
 jl = sum(LineString(w['pts']).length for w in JOIN); print(f'birləşdirici divar: {len(JOIN)} ədəd, {jl:.0f} m; ev içindən keçən:', [w['id'] for w in JOIN if any(LineString(w['pts'][2:-2]).intersects(b['poly'].buffer(-1.2)) for b in B if len(w['pts']) > 5)])
+# ---- yol səthləri (istifadəçi işarələri): torpaq / daş
+SURF = []
+for q in json.load(open(D+'/user_walls.json'))['surfaces']:
+    f_, t_ = Point(q['from']), Point(q['to']); g = min([LL]+[r['pts'] for r in roads if not q.get('osm') or r['osm'] == q['osm']], key=lambda l: (l is LL)*(99 if q.get('osm') else 0)+l.distance(f_)*.2+l.distance(t_))
+    a, b = sorted((g.project(f_), g.project(t_))); SURF.append(dict(kind=q['kind'], pts=[g.interpolate(u).coords[0] for u in np.arange(a, b+1, 1.0)])); print('səth', q['kind'], 'dövrə' if g is LL else 'yol', round(b-a), 'm')
 N = 9; L = LL.length
 cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]
 # ---- yoxlamalar
@@ -249,6 +254,7 @@ for h in json.load(open(D+'/user_walls.json'))['houses']:                # istif
 js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
     center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
     climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop, walls=[{**w, 'pts': f(w['pts'])} for w in UW+JOIN],
+    surfaces=[dict(kind=q['kind'], pts=f(q['pts'])) for q in SURF],
     checkpoints=f([(p.x, p.y) for p in cps]), roads=[{**r, 'pts': f(r['pts'].coords)} for r in roads],
     buildings=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != 'poly'} for b in B],
     areas=[dict(tags=w['tags'], pts=f([nd[i] for i in w['nodes']])) for w in O['ways'] if 'highway' not in w['tags'] and 'building' not in w['tags']])

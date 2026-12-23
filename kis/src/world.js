@@ -32,13 +32,15 @@ export function buildTerrain(g, mat) {
   }
   add(P, Cc, 'daglar'); return G;
 }
-export function buildRoads(g, mat) {
+export function buildRoads(g, mat, surfaces = []) {
   const G = new THREE.Group(); G.name = 'yollar'; const A = K(0xb3a78f), T = K(0xc9bea6), E = K(0xa08f70), c = new THREE.Color(), base = [E, E, T, A, A, T, E, E];
+  const LAT = [-1.45, -1, -.55, -.2, .2, .55, 1, 1.45], kindAt = (x, n) => { const k = [0, 0]; for (const q of surfaces) if (q.pts.some(p => Math.abs(p[0] - x) < 1.1 && Math.abs(p[1] - n) < 1.1)) k[q.kind === 'stone' ? 1 : 0] = 1; return k; };
   g.ribbons.forEach((r, ri) => {
+    const Kd = r.rows.flatMap(row => { const k = kindAt((row[3][0] + row[4][0]) / 2, (row[3][2] + row[4][2]) / 2); return LAT.flatMap(l => [...k, l]); });
     const P = [], Cc = [], I = [], w = r.rows[0].length;
     r.rows.forEach(row => row.forEach(([x, y, n], k) => { P.push(x, y, -n); c.copy(base[k]).multiplyScalar(.9 + noise(x / 2.3, n / 2.3) * .16 + noise(x / 17, n / 17) * .08); Cc.push(c.r, c.g, c.b); }));
     const m = r.rows.length; for (let i = 0; i < (r.closed ? m : m - 1); i++) for (let k = 0; k < w - 1; k++) { const a = i * w + k, b = ((i + 1) % m) * w + k; I.push(a, a + 1, b, a + 1, b + 1, b); }
-    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); o.setIndex(I); o.computeVertexNormals();
+    const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); o.setAttribute('aKind', new THREE.Float32BufferAttribute(Kd, 3)); o.setIndex(I); o.computeVertexNormals();
     const s = new THREE.Mesh(o, mat); s.receiveShadow = true; s.name = r.loop ? 'dovre' : 'yol_' + ri; G.add(s);
   });
   return G;
