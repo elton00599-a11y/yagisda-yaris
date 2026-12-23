@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = new THREE.Color();
 const WOOD = 0x8a5a34, DWOOD = 0x5f3d25, WHITE = 0xf0ece2, STONE = 0xb9b2a4, IRON = 0x3c4145, GLASS = 0x35506a, QUOIN = 0xb8674a;
 export const TINT = 0xffffff;                               // 'tinted' hissələr instansın rəngini alır (divar / dam)
-class Builder {
+export class Builder {
   constructor() { this.g = {}; this.m = new THREE.Matrix4(); this.st = []; }
   at(x, y, z, ry, fn) { this.st.push(this.m.clone()); this.m.multiply(new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z)); fn(); this.m = this.st.pop(); }
   poly(mat, pts, color = TINT, role = 'fix') {              // qabarıq çoxbucaqlı; uv: üfüqi x maillik üzrə, metrlə/2
@@ -20,7 +20,7 @@ class Builder {
   }
 }
 // --- hissələr (divar üzündə lokal koordinat: +z xaricə)
-function win(b, x, y, w = 1.1, h = 1.4, o = {}) {
+export function win(b, x, y, w = 1.1, h = 1.4, o = {}) {
   const fr = o.frame ?? WHITE;
   b.box('glass', x, y, .015, w, h, .03, GLASS, 'fix', 'kbtlr');
   for (const s of [-1, 1]) b.box('plain', x + s * (w / 2 - .04), y, .05, .09, h, .1, fr, 'fix', 'kb');
@@ -30,13 +30,13 @@ function win(b, x, y, w = 1.1, h = 1.4, o = {}) {
   if (o.lintel !== 0) b.box('brick', x, y + h, .04, w + .3, .22, .1, o.lintel ?? QUOIN, 'fix', 'k');
   if (o.shut) for (const s of [-1, 1]) { b.box('wood', x + s * (w * .75 + .06), y, .04, w / 2, h, .06, o.shut, 'fix', 'k'); b.box('plain', x + s * (w * .75 + .06), y + h * .2, .08, w / 2 - .06, .07, .03, DWOOD, 'fix', 'k'); b.box('plain', x + s * (w * .75 + .06), y + h * .75, .08, w / 2 - .06, .07, .03, DWOOD, 'fix', 'k'); }
 }
-function door(b, x, y, w = 1.05, h = 2.1, col = DWOOD) {
+export function door(b, x, y, w = 1.05, h = 2.1, col = DWOOD) {
   b.box('wood', x, y, .03, w, h, .06, col, 'fix', 'kb'); for (const s of [-1, 1]) b.box('plain', x + s * (w / 2 + .05), y, .06, .1, h, .12, WHITE, 'fix', 'kb');
   b.box('plain', x, y + h, .06, w + .2, .1, .12, WHITE, 'fix', 'k'); b.box('glass', x, y + h + .1, .02, w, .32, .03, GLASS, 'fix', 'kbt'); b.box('plain', x, y + h + .42, .06, w + .2, .08, .12, WHITE, 'fix', 'k');
   for (const q of [.2, 1.15]) b.box('wood', x, y + q, .075, w * .68, .72, .03, 0x6e482c, 'fix', 'k'); b.box('plain', x + w * .4, y + 1.02, .1, .05, .16, .07, 0xc9a24a, 'fix', 'k');
 }
 function steps(b, x, z, w, n, h) { for (let i = 0; i < n; i++) b.box('stone', x, -4, z + (n - 1 - i) * .3 + .15, w, 4 + h * (i + 1) / n, .31, 0xd2ccbf, 'fix', 'kb'); }
-function rail(b, x0, x1, y, h = .95, col = WOOD, step = .28) {                              // məhəccər (x boyunca)
+export function rail(b, x0, x1, y, h = .95, col = WOOD, step = .28) {                              // məhəccər (x boyunca)
   const w = x1 - x0, c = (x0 + x1) / 2; b.box('plain', c, y + h, 0, w, .08, .11, col); b.box('plain', c, y + .1, 0, w, .06, .07, col, 'fix', 'lr');
   for (let x = x0 + step / 2; x < x1; x += step) b.box('plain', x, y + .16, 0, .05, h - .16, .05, col, 'fix', 'tb');
 }
@@ -50,16 +50,22 @@ function gallery(b, x0, x1, y, h, col = WHITE) {                                
 }
 function chimney(b, x, y, z, h) { b.box('brick', x, y, z, .62, h, .62, 0xb0604a, 'fix', 'b'); b.box('brick', x, y + h - .25, z, .76, .16, .76, 0xc07a5e); for (const [i, j] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) b.box('plain', x + i * .25, y + h, z + j * .25, .07, .26, .07, IRON, 'fix', 'tb'); b.box('metal', x, y + h + .26, z, .9, .06, .9, 0x8a9197); }
 function dish(b, x, y) { b.box('plain', x, y, .18, .05, .5, .05, IRON); b.at(x, y + .55, .4, .5, () => { const n = 10, r = .42, c = V(0, 0, 0); for (let i = 0; i < n; i++) { const p = k => V(Math.cos(k / n * 6.2832) * r, Math.sin(k / n * 6.2832) * r, .14); b.poly('plain', [c, p(i), p(i + 1)], 0xe4e6e8); b.poly('plain', [c, p(i + 1), p(i)], 0xb8bcc0); } b.box('plain', 0, -.02, .3, .05, .05, .3, IRON); }); }
-function ac(b, x, y) { b.box('plain', x, y, .2, .8, .55, .32, 0xe9ebea, 'fix', 'k'); b.box('plain', x - .1, y + .08, .37, .42, .4, .03, 0x777d82, 'fix', 'k'); }
+export function ac(b, x, y) { b.box('plain', x, y, .2, .8, .55, .32, 0xe9ebea, 'fix', 'k'); b.box('plain', x - .1, y + .08, .37, .42, .4, .03, 0x777d82, 'fix', 'k'); }
 function woodpile(b, x, z, w) { for (let j = 0; j < 4; j++) for (let i = 0; i < w / .24; i++) b.box('plain', x - w / 2 + i * .24 + (j % 2) * .1, j * .21, z, .2, .19, .6, [0xa57a4c, 0x8f6a42, 0xb88c5c][(i * 7 + j * 3) % 3], 'fix', j ? 'b' : 'b'); }
-function gutter(b, W, D, y) { for (const s of [-1, 1]) b.box('plain', 0, y - .16, s * (D / 2 - .02), W, .13, .13, 0x9aa1a6); for (const i of [-1, 1]) b.box('plain', i * (W / 2 - .56), .1, -(D / 2 - .42), .1, y - .15, .1, 0x9aa1a6, 'fix', 'tb'); }
+export function gutter(b, W, D, y) { for (const s of [-1, 1]) b.box('plain', 0, y - .16, s * (D / 2 - .02), W, .13, .13, 0x9aa1a6); for (const i of [-1, 1]) b.box('plain', i * (W / 2 - .56), .1, -(D / 2 - .42), .1, y - .15, .1, 0x9aa1a6, 'fix', 'tb'); }
 // divar qutusu: tinted material + künc kərpicləri + daş bünövrə (yamac üçün 3.5 m aşağı)
-function walls(b, mat, x, y, z, w, h, d, o = {}) {
+export function walls(b, mat, x, y, z, w, h, d, o = {}) {
   b.box(mat, x, y, z, w, h, d, TINT, o.role ?? 'wall', 'tb');
   if (o.quoin !== 0) for (const i of [-1, 1]) for (const j of [-1, 1]) for (let q = 0; q < h - .2; q += .62) { const l = Math.round(q / .62) % 2; b.box('brick', x + i * (w / 2 - (l ? .16 : .26) + .03), y + q, z + j * (d / 2 - (l ? .26 : .16) + .03), l ? .32 : .52, .5, l ? .52 : .32, o.quoin ?? QUOIN, 'fix', 'tb' + (i > 0 ? 'l' : 'r') + (j > 0 ? 'k' : 'f')); }
-  if (o.base !== 0) { b.box('stone', x, y - 11, z, w + .16, 11.45, d + .16, 0xc4beb2, 'fix', 'b'); }
+  if (o.base !== 0) {
+    b.box('stone', x, y - 33, z, w + .16, 33.45, d + .16, 0xc4beb2, 'fix', 'b');
+    if (w > 7) for (const lv of [-2.35, -5.35, -8.35]) {     // yamacda açıq qalan zirzəmi mərtəbələri; torpağın altındakılar görünmür
+      b.box('stone', x, y + lv + 2.15, z, w + .3, .16, d + .3, 0xd8d0c0);
+      sides(b, x, z, w + .16, d + .16, (s, l) => { const n = Math.round(l / 4.2); for (let i = 0; i < n; i++) { const q = (i + .5 - n / 2) * l / n; b.box('glass', q, y + lv, .015, .85, 1.05, .03, GLASS, 'fix', 'kbtlr'); for (const e of [-1, 1]) b.box('plain', q + e * .42, y + lv, .04, .09, 1.05, .08, WHITE, 'fix', 'ktb'); for (const e of [0, .98]) b.box('plain', q, y + lv + e, .04, .92, .09, .08, WHITE, 'fix', 'klr'); b.box('brick', q, y + lv + 1.07, .03, 1.15, .2, .08, QUOIN, 'fix', 'k'); } });
+    }
+  }
 }
-function roofHip(b, mat, W, D, y, h, o = {}) {
+export function roofHip(b, mat, W, D, y, h, o = {}) {
   const x = o.x ?? 0, z = o.z ?? 0, a = W / 2, c = D / 2, r = Math.max(.4, a - c * .92), T = y + h, t = .14, E = (i, j) => V(x + i * a, y, z + j * c), L = V(x - r, T, z), R = V(x + r, T, z), P = (...q) => b.poly(mat, q, TINT, 'roof');
   P(E(-1, 1), E(1, 1), R, L); P(E(1, -1), E(-1, -1), L, R); P(E(1, 1), E(1, -1), R); P(E(-1, -1), E(-1, 1), L);
   b.box('plain', x, y - t, z, W, t, D, o.trim ?? DWOOD, 'fix', 't');
@@ -81,21 +87,21 @@ function roofGable(b, mat, W, D, y, h, wall, wd, o = {}) {                      
   }
   bar(b, V(-a, T, 0), V(a, T, 0), .24, TINT);
 }
-const sides = (b, x, z, w, d, fn) => { const P = Math.PI; [[0, d / 2, 0, w, 'f'], [w / 2, 0, P / 2, d, 'r'], [0, -d / 2, P, w, 'k'], [-w / 2, 0, -P / 2, d, 'l']].forEach(([i, j, r, len, n]) => b.at(x + i, 0, z + j, r, () => fn(n, len))); };
+export const sides = (b, x, z, w, d, fn) => { const P = Math.PI; [[0, d / 2, 0, w, 'f'], [w / 2, 0, P / 2, d, 'r'], [0, -d / 2, P, w, 'k'], [-w / 2, 0, -P / 2, d, 'l']].forEach(([i, j, r, len, n]) => b.at(x + i, 0, z + j, r, () => fn(n, len))); };
 const rowWin = (b, len, y, n, o = {}, w = 1.1, h = 1.4) => { for (let i = 0; i < n; i++) win(b, (i + .5 - n / 2) * len / n, y, w, h, o); };
 
 export const VARIANTS = [
   { name: 'Daş ev, taxta eyvan', W: 13, D: 10, st: 1, mats: ['g', 'b'], build(b) {
     walls(b, 'stone', 0, 0, -1, 12, 3.3, 7);
     sides(b, 0, -1, 12, 7, (s, l) => { if (s === 'f') { door(b, 0, .45); win(b, -3.9, 1.1, 1.3, 1.5); win(b, 3.9, 1.1, 1.3, 1.5); win(b, -2, 1.1); win(b, 2, 1.1); } else rowWin(b, l, 1.2, s === 'k' ? 3 : 2, {}, 1, 1.3); if (s === 'r') dish(b, 0, 2.3); });
-    b.box('stone', 0, -11, 3.55, 12, 11.4, 2.1, 0xc4beb2, 'fix', 'bk'); b.box('wood', 0, .4, 3.55, 12, .06, 2.1, 0xb48a5c, 'fix', 'bk');
+    b.box('stone', 0, -33, 3.55, 12, 33.4, 2.1, 0xc4beb2, 'fix', 'bk'); b.box('wood', 0, .4, 3.55, 12, .06, 2.1, 0xb48a5c, 'fix', 'bk');
     for (const x of [-5.85, -3.6, -1.1, 1.1, 3.6, 5.85]) post(b, x, .45, 4.45, 2.85);
     b.at(0, 0, 4.45, 0, () => { rail(b, -5.8, -1.1, .45); rail(b, 1.1, 5.8, .45); }); steps(b, 0, 4.6, 1.9, 1, .3); b.box('plain', 0, 3.17, 4.45, 12.2, .14, .18, WOOD);
     b.box('wood', -3.6, .46, 3.1, 1.7, .42, .42, 0x7d5533); roofHip(b, 'metal', 13, 10, 3.45, 2.5); chimney(b, -2.6, 4.6, -1.4, 1.9); gutter(b, 13, 10, 3.45); } },
   { name: 'İkimərtəbəli, şüşəbəndli', W: 15, D: 12, st: 2, mats: ['g', 'd'], build(b) {
     walls(b, 'stone', 0, 0, -1, 14, 3, 9); b.box('stone', 0, 3, 0, 14.1, .22, 11.1, 0xcfc8ba); walls(b, 'stone', 0, 3.2, -1, 14, 3, 9, { base: 0 });
     sides(b, 0, -1, 14, 9, (s, l) => { if (s === 'f') { door(b, 0, .4, 1.5, 2.15); for (const x of [-5.4, -3, 3, 5.4]) win(b, x, 1, 1.1, 1.4); } else { rowWin(b, l, 1, s === 'k' ? 4 : 2); rowWin(b, l, 4.1, s === 'k' ? 5 : 3); } if (s === 'l') ac(b, 0, 3.4); });
-    for (const x of [-6.8, -4.2, -1.4, 1.4, 4.2, 6.8]) { b.box('stone', x, -11, 5.2, .5, 13.75, .5, 0xd4cdbf, 'fix', 'tb'); b.box('brick', x, 2.5, 5.2, .64, .5, .64, QUOIN); }
+    for (const x of [-6.8, -4.2, -1.4, 1.4, 4.2, 6.8]) { b.box('stone', x, -33, 5.2, .5, 35.75, .5, 0xd4cdbf, 'fix', 'tb'); b.box('brick', x, 2.5, 5.2, .64, .5, .64, QUOIN); }
     b.at(0, 0, 5.42, 0, () => gallery(b, -6.95, 6.95, 3.2, 2.95)); for (const s of [-1, 1]) b.at(s * 6.95, 0, 4.45, s * Math.PI / 2, () => gallery(b, -.95, .95, 3.2, 2.95));
     roofHip(b, 'metal', 15, 12, 6.3, 2.9); chimney(b, 3.2, 7.6, -1.6, 2); chimney(b, -4, 7.2, -1.8, 2); gutter(b, 15, 12, 6.3); steps(b, 0, 3.6, 2, 2, .4); } },
   { name: 'Kərpic ev', W: 11, D: 9, st: 1, mats: ['r', 'b'], build(b) {
@@ -118,7 +124,7 @@ export const VARIANTS = [
   { name: 'Böyük həyət evi', W: 18, D: 14, st: 2, mats: ['g', 'd'], build(b) {
     walls(b, 'stone', 0, 0, -.6, 17, 3.1, 11.6); walls(b, 'plaster', 0, 3.1, -.6, 17, 3, 11.6, { base: 0, quoin: 0 }); b.box('plain', 0, 3.02, -.6, 17.2, .18, 11.8, 0xd8d0c0);
     sides(b, 0, -.6, 17, 11.6, (s, l) => { if (s === 'f') { for (const x of [-5.7, 5.7]) { win(b, x - 1.1, 1, 1.2, 1.5); win(b, x + 1.1, 1, 1.2, 1.5); win(b, x - 1.1, 4, 1.2, 1.5, { shut: 0, lintel: 0 }); win(b, x + 1.1, 4, 1.2, 1.5, { lintel: 0 }); } door(b, 0, .4, 1.6, 2.2); door(b, 0, 3.2, 1.3, 2.05, WHITE); } else { rowWin(b, l, 1, s === 'k' ? 5 : 3); rowWin(b, l, 4, s === 'k' ? 5 : 3, { lintel: 0 }); } if (s === 'k') ac(b, 5, 3.3); });
-    b.box('stone', 0, -11, 5.9, 5.4, 11.4, 1.5, 0xc4beb2, 'fix', 'kb'); b.at(0, 0, 6.45, 0, () => steps(b, 0, .15, 2.2, 1, .25)); b.box('wood', 0, 2.95, 5.9, 5.6, .16, 1.6, 0x9c7449);
+    b.box('stone', 0, -33, 5.9, 5.4, 33.4, 1.5, 0xc4beb2, 'fix', 'kb'); b.at(0, 0, 6.45, 0, () => steps(b, 0, .15, 2.2, 1, .25)); b.box('wood', 0, 2.95, 5.9, 5.6, .16, 1.6, 0x9c7449);
     for (const x of [-2.6, -1.25, 1.25, 2.6]) { post(b, x, .4, 6.5, 2.55, WHITE); post(b, x, 3.1, 6.5, 2.95, WHITE); } b.at(0, 0, 6.5, 0, () => rail(b, -2.6, 2.6, 3.1, .95, WHITE)); for (const s of [-1, 1]) b.at(s * 2.6, 0, 5.85, Math.PI / 2, () => rail(b, -.6, .6, 3.1, .95, WHITE));
     roofHip(b, 'metal', 18, 14, 6.2, 3.2); chimney(b, 4.4, 7.7, -1.5, 2.2); chimney(b, -4.4, 7.7, -1.5, 2.2); gutter(b, 18, 14, 6.2); } },
   { name: 'Daş və kərpic, yan eyvan', W: 14, D: 13, st: 2, mats: ['b', 'r'], build(b) {

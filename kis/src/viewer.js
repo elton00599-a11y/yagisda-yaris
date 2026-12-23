@@ -1,0 +1,51 @@
+// 3D baxış səhifəsi: fırlat, yaxınlaşdır, üstündə işarə çək, koordinatları kopyala
+import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; import { setupRenderer, addLights, buildVillage, SKY } from './scene.js';
+const $ = i => document.getElementById(i), view = $('view'), V = (x, y, z) => new THREE.Vector3(x, y, z), HEX = { red: 0xd8322c, blue: 0x1f6fd6 }, AD = { red: 'qırmızı', blue: 'göy' }, KEY = 'kis-isareler';
+function start(saved) {
+  let R; try { R = new THREE.WebGLRenderer({ antialias: true }); } catch { $('msg').textContent = 'Bu brauzer 3D göstərə bilmir. Başqa brauzerdə açın.'; return; }
+  const touch = matchMedia('(pointer:coarse)').matches, HI = Math.min(devicePixelRatio, touch ? 1.75 : 2), LO = Math.min(HI, 1);
+  setupRenderer(R); view.prepend(R.domElement); const S = new THREE.Scene(), light = addLights(S, Math.min(touch ? 2048 : 4096, R.capabilities.maxTextureSize)); S.fog = new THREE.Fog(SKY, 500, 3300);
+  const cam = new THREE.PerspectiveCamera(55, 1, .5, 5000), ctl = new OrbitControls(cam, R.domElement), W = buildVillage(), P = W.loopPoint, [ca, cb] = W.map.climb, end = W.map.wall.end; S.add(W.group);
+  ctl.maxPolarAngle = 1.62; ctl.minDistance = 2; ctl.maxDistance = 1300; ctl.zoomToCursor = true; light(V(0, 100, 0), 330); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
+  const ink = new THREE.Group(); S.add(ink);
+  // yalnız dəyişiklik olanda çəkilir; hərəkətdə aşağı, dayananda tam keyfiyyət
+  let queued = false, idle = 0, ratio = 0; const setR = r => { if (r !== ratio) { ratio = r; R.setPixelRatio(r); } };
+  const draw = () => { queued = false; cam.near = Math.max(.4, Math.min(8, cam.position.distanceTo(ctl.target) * .02)); cam.updateProjectionMatrix(); R.render(S, cam); }, ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+  const moved = () => { setR(LO); ask(); clearTimeout(idle); idle = setTimeout(() => { setR(HI); ask(); }, 220); }; ctl.addEventListener('change', moved);
+  const size = () => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); ask(); }; setR(HI); const ro = new ResizeObserver(size); ro.observe(view);
+  const go = (p, t) => { cam.position.copy(p); ctl.target.copy(t); ctl.update(); moved(); }, ride = k => { const p = P(k), t = P(k + 8); p.y += 3; t.y += 1.6; go(p, t); }, shop = (...a) => W.shop.localToWorld(V(...a));
+  const PLACES = [['Ümumi', () => go(V(-190, 230, 470), V(40, 85, -20))], ['Yolayrıcı', () => go(V(75, 40, 228), V(4, 22, 128))], ['Mağaza', () => go(shop(7, 4.2, 14), shop(0, 2.9, 1.5))], ['Boru və divar', () => { $('ride').value = 0; ride(ca - 1); }], ['Sola dönmə', () => { $('ride').value = end - 16 - ca; ride(end - 16); }], ['Yandan', () => go(V(-170, 120, 120), V(20, 110, -20))]];
+  PLACES.forEach(([n, f]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; $('places').append(b); });
+  $('ride').max = P.n ?? W.map.loop.pts.length - 1; $('ride').oninput = e => ride(ca - 1 + +e.target.value);
+  // ---- işarələr
+  let marks = Array.isArray(saved) ? saved : [], mode = null, path = null;
+  const label = (n, hex) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#' + hex.toString(16).padStart(6, '0'); x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 32, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, toneMapped: false, fog: false })); s.scale.setScalar(.06); s.renderOrder = 10; return s; };
+  function redraw() {
+    ink.traverse(o => { o.geometry?.dispose?.(); o.material?.map?.dispose(); o.material?.dispose?.(); }); ink.clear();
+    marks.forEach((m, i) => { const p = m.p.map(a => V(...a)); if (p.length > 1) { const c = new THREE.CatmullRomCurve3(p), t = new THREE.Mesh(new THREE.TubeGeometry(c, p.length * 4, m.r, 6), new THREE.MeshBasicMaterial({ color: HEX[m.c], depthTest: false, transparent: true, opacity: .85, toneMapped: false, fog: false })); t.renderOrder = 9; ink.add(t); } const s = label(i + 1, HEX[m.c]); s.position.copy(p[0]); ink.add(s); });
+    for (const i of ['undo', 'clear', 'copy']) $(i).disabled = !marks.length; $('out').hidden = true; try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch { } window.claude?.hot?.snapshot(() => ({ marks })); ask();
+  }
+  // ekrandakı nöqtələr -> modeldəki yerlər: dərinlik bir dəfə çəkilib oxunur
+  const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  function pick(pts) {
+    const w = 512, h = Math.max(1, Math.round(w / cam.aspect)), T = new THREE.WebGLRenderTarget(w, h), bg = S.background, B = new Uint8Array(w * h * 4); ink.visible = false; S.background = null; S.overrideMaterial = dm; R.setClearColor(0xffffff, 1); R.setRenderTarget(T); R.clear(); R.render(S, cam); R.readRenderTargetPixels(T, 0, 0, w, h, B); R.setRenderTarget(null); S.overrideMaterial = null; S.background = bg; ink.visible = true; T.dispose();
+    return pts.map(([u, v]) => { const i = (Math.min(h - 1, Math.floor((1 - v) * h)) * w + Math.min(w - 1, Math.floor(u * w))) * 4, d = (B[i] + B[i + 1] / 256 + B[i + 2] / 65536) / 256; return d > .9999 && B[i] > 254 && B[i + 1] > 250 ? null : V(u * 2 - 1, 1 - v * 2, d * 2 - 1).unproject(cam); }).filter(Boolean);
+  }
+  const setMode = c => { mode = mode === c ? null : c; ctl.enabled = !mode; for (const k in HEX) $(k).setAttribute('aria-pressed', mode === k); $('hint').textContent = mode ? 'Toxunun: nöqtə. Sürüşdürün: xətt. Modeli fırlatmaq üçün düyməni yenidən basın.' : ''; };
+  $('red').onclick = () => setMode('red'); $('blue').onclick = () => setMode('blue'); $('undo').onclick = () => { marks.pop(); redraw(); }; $('clear').onclick = () => { marks = []; redraw(); };
+  const el = R.domElement, uv = e => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  const trace = () => { const w = view.clientWidth, h = view.clientHeight; $('ink').innerHTML = path ? `<polyline points="${path.map(p => p[0] * w + ',' + p[1] * h).join(' ')}" fill="none" stroke="${mode === 'red' ? '#d8322c' : '#1f6fd6'}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` : ''; };
+  el.addEventListener('pointerdown', e => { if (!mode || !e.isPrimary) return; el.setPointerCapture(e.pointerId); path = [uv(e)]; });
+  el.addEventListener('pointermove', e => { if (!path || !e.isPrimary) return; path.push(uv(e)); trace(); });
+  const done = e => {
+    if (!path || !e.isPrimary) return; const w = view.clientWidth, h = view.clientHeight, L = [0]; for (let i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot((path[i][0] - path[i - 1][0]) * w, (path[i][1] - path[i - 1][1]) * h));
+    const len = L.at(-1), n = len < 12 ? 0 : Math.min(24, Math.max(2, Math.round(len / 18))), q = n ? Array.from({ length: n + 1 }, (_, i) => path[L.findIndex(v => v >= len * i / n - 1e-6)]) : [path[0]], p = e.type === 'pointercancel' ? [] : pick(q); path = null; trace();
+    if (!p.length) return ask(); marks.push({ c: mode, r: +Math.max(.12, cam.position.distanceTo(p[0]) * .006).toFixed(2), p: p.map(v => v.toArray().map(a => +a.toFixed(1))) }); redraw();
+  };
+  el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
+  const text = () => 'Kiş 3D işarələri (şərq, şimal, hündürlük; metr)\n' + marks.map((m, i) => { const s = Math.ceil(m.p.length / 10), p = m.p.filter((_, k) => k % s === 0 || k === m.p.length - 1); return `${i + 1}. ${AD[m.c]} ${p.length > 1 ? 'xətt' : 'nöqtə'}: ` + p.map(a => `(${a[0]}, ${-a[2]}, ${a[1]})`).join(' '); }).join('\n');
+  $('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = 'Kopyalandı'; setTimeout(() => b.textContent = 'İşarələri kopyala', 1800); } catch { const o = $('out'); o.hidden = false; o.value = text(); o.focus(); o.select(); } };
+  size(); PLACES[0][1](); redraw(); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text };
+}
+const boot = d => setTimeout(() => { let m = d?.marks; if (!m) try { m = JSON.parse(localStorage.getItem(KEY)); } catch { } start(m); }, 60);
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

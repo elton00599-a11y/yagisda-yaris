@@ -1,6 +1,7 @@
 // Relyef + yol profilləri. Three.js-dən asılı deyil (node ilə yoxlanılır). x şərq, n şimal, hündürlük metr.
 export const INNER = 320, CELL = 2.5, SHOULDER = 1.6;
-const DITCH = 0.4, BLEND = 14;
+export const CLIMB_DEG = 30;                                  // qırmızı yolun dikliyi (dərəcə)
+const DITCH = 0.4, BLEND = 18;
 const ss = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -8,7 +9,7 @@ export function createGround(map, terr) {
   const { heights: A, step, half } = terr, N = A.length, base = 900;
   const at = (r, c) => A[Math.min(N - 1, Math.max(0, r))][Math.min(N - 1, Math.max(0, c))] - base;
   const cr = (a, b, c, d, t) => b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-  function raw(x, n) {
+  function raw0(x, n) {
     const u = (x + half) / step, v = (half - n) / step, c = Math.floor(u), r = Math.floor(v), q = [];
     for (let k = -1; k < 3; k++) q.push(cr(at(r + k, c - 1), at(r + k, c), at(r + k, c + 1), at(r + k, c + 2), u - c));
     return cr(...q, v - r);
@@ -18,8 +19,8 @@ export function createGround(map, terr) {
     return z.map((_, i) => {
       let s = 0, w = 0;
       for (let k = -R; k <= R; k++) {
-        let j = i + k; if (closed) j = (j % n + n) % n; else if (j < 0 || j >= n) continue;
-        const g = Math.exp(-k * k / (2 * sig * sig)); s += z[j] * g; w += g;
+        let j = i + k; let v; if (closed) v = z[(j % n + n) % n]; else if (j < 0) v = 2 * z[0] - z[Math.min(n - 1, -j)]; else if (j >= n) v = 2 * z[n - 1] - z[Math.max(0, 2 * n - 2 - j)]; else v = z[j]; // uclarda meyl saxlanılır
+        const g = Math.exp(-k * k / (2 * sig * sig)); s += v * g; w += g;
       }
       return s / w;
     });
@@ -35,6 +36,18 @@ export function createGround(map, terr) {
       if (worst < 2e-3) break;
     }
     return z;
+  }
+  // ---- dağ: qırmızı yol CLIMB_DEG ilə qalxsın deyə relyefə əlavə olunan hündürlük
+  const LP = map.loop.pts, [ca, cb] = map.climb, lift = [];
+  {
+    let z = raw0(...LP[ca]), s = 0; const tot = (cb - ca) * 2, g = Math.tan(CLIMB_DEG * Math.PI / 180);
+    for (let i = ca; i <= cb; i++) { if (i % 4 === 0 || i === cb) lift.push([...LP[i], z - raw0(...LP[i])]); s += 2; z += 2 * g * ss(-6, 44, s) * (1 - .9 * ss(tot - 34, tot, s)); }
+  }
+  const TOP = lift[lift.length - 1][2];
+  function raw(x, n) {
+    let a = 0, w = 0; for (const [u, v, l] of lift) { const q = 1 / ((u - x) ** 2 * .35 + (v - n) ** 2 + 500) ** 2; a += l * q; w += q; }
+    const side = 1 - ss(260, 1250, Math.abs(x - 20)), north = 1 - ss(420, 2000, n), south = ss(-420, -170, n);
+    return raw0(x, n) + a / w * side * north * south;
   }
   // ---- yollar; 0 = dövrə, sonra uzunluğa görə
   const roads = [{ pts: map.loop.pts, width: map.loop.width, closed: true, loop: true },
@@ -63,13 +76,13 @@ export function createGround(map, terr) {
   roads.forEach((r, ri) => {
     const len = r.pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - r.pts[i][0], p[1] - r.pts[i][1]), 0), ds = len / (r.pts.length - 1);
     let z = r.pts.map(p => raw(...p));
-    z = gauss(z, r.loop ? 12 : 8, r.closed); z = clampSlope(z, ds, r.loop ? .19 : .24, r.closed); z = gauss(z, 4, r.closed);
+    z = gauss(z, r.loop ? 7 : 5, r.closed); z = clampSlope(z, ds, r.loop ? .62 : .66, r.closed); z = gauss(z, r.loop ? 4 : 2, r.closed);
     if (!r.loop) for (let it = 0; it < 6; it++) {            // qoşulduğu yolun hündürlüyünə bağla
       const pins = [];
       r.pts.forEach((p, i) => { for (const [k, o] of nearRoads(...p, ri, 1)) if (o.d < roads[k].width / 2 + 1) pins.push([i, o.z - z[i]]); });
       if (!pins.length) break;
       z = z.map((v, i) => { let s = 0, w = 0, m = 0; for (const [j, d] of pins) { const g = Math.exp(-(((i - j) * ds / 18) ** 2)); s += d * g; w += g; m = Math.max(m, g); } return w > 1e-9 ? v + s / w * m : v; });
-      if (it === 5) z = clampSlope(z, ds, .28, false, new Set(pins.map(q => q[0])));
+      if (it === 5) z = clampSlope(z, ds, .7, false, new Set(pins.map(q => q[0])));
     }
     r.z = z; r.ds = ds; addSegs(ri);
   });
@@ -80,30 +93,36 @@ export function createGround(map, terr) {
     for (const [k, o] of nearRoads(x, n, ri, 1)) { const t = ss(roads[k].width / 2, roads[k].width / 2 + 6, o.d); if (t < bt) { bt = t; bz = o.z; } }
     return bt < 1 ? mix(bz - .03, z, bt) : z;
   }
-  const pads = map.buildings.map(b => ({ ...b, c: Math.cos(b.rot), s: Math.sin(b.rot) }));
+  const pads = [...map.buildings, { ...map.shop, shop: true }].map(b => ({ ...b, c: Math.cos(b.rot), s: Math.sin(b.rot) }));
   function natural(x, n) {                                   // relyef + yol yarğanları, xəndəksiz
-    let h = raw(x, n), dm = 1e9, s = 0, w = 0;
-    for (const [k, o] of nearRoads(x, n)) { const e = Math.max(0, o.d - roads[k].width / 2 - 1); if (e < BLEND) { const g = (1 - e / BLEND) ** 2 / (e * e + .05); s += roadHeight(k, x, n, o.z) * g; w += g; } dm = Math.min(dm, o.d - roads[k].width / 2); }
+    let h = raw(x, n), dm = 1e9, s = 0, w = 0, cap = 1e9;
+    for (const [k, o] of nearRoads(x, n)) { const e = Math.max(0, o.d - roads[k].width / 2 - 1); if (e < BLEND) { const g = (1 - e / BLEND) ** 2 / (e * e + .05); const z = roadHeight(k, x, n, o.z); s += z * g; w += g; if (e < 3.2) cap = Math.min(cap, z); } dm = Math.min(dm, o.d - roads[k].width / 2); }
     if (w) h = mix(s / w, h, ss(0, BLEND, dm - 1));
-    return { h, dm };
+    return { h: Math.min(h, cap), dm };
   }
   for (const b of pads) {
     let s = 0; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const u = i * b.w / 2, v = j * b.d / 2; s += natural(b.x + u * b.c - v * b.s, b.y + u * b.s + v * b.c).h; }
-    b.h = s / 9;
+    b.h0 = s / 9; b.h = b.h0 - 1.6;                         // döşəmə yamacın içinə bir az kəsilir
   }
   function height(x, n) {                                    // torpaq şəbəkəsinin hündürlüyü
-    let { h, dm } = natural(x, n), s = 0, w = 0, dp = 1e9;
+    let { h, dm } = natural(x, n), s = 0, w = 0, dp = 1e9, own = null;
     for (const b of pads) {
       const dx = x - b.x, dy = n - b.y; if (Math.abs(dx) > 24 || Math.abs(dy) > 24) continue;
       const u = Math.abs(dx * b.c + dy * b.s) - b.w / 2, v = Math.abs(-dx * b.s + dy * b.c) - b.d / 2, d = Math.hypot(Math.max(u, 0), Math.max(v, 0));
-      if (d < 6) { const g = 1 / (d * d + .1); s += b.h * g; w += g; dp = Math.min(dp, d); }
+      if (u < -1.2 && v < -1.2) own = b.h;
+      if (d < 5) { const g = (1.0001 - ss(1.3, 5, d)) * Math.exp((h - b.h) * .9); s += b.h * g; w += g; dp = Math.min(dp, d); } // qonşu terraslarda aşağıdakı üstündür
     }
-    if (w) h = mix(h, s / w, (1 - ss(1.5, 6, dp)) * ss(3.7, 6.5, dm));
-    return h - DITCH * (1 - ss(3.7, 6, dm));
+    if (own !== null) { s = own; w = 1; dp = 0; }
+    // yalnız kəsmə: evin aşağı tərəfinə torpaq doldurulmur, orada daş bünövrə görünür
+    if (w) h = Math.min(h, mix(h, s / w, (1 - ss(1.3, 5, dp)) * ss(3.7, 6.5, dm)));
+    return h - (DITCH + .2) * (1 - ss(3.7, 6, dm));
   }
-  for (let it = 0; it < 5; it++) for (const b of pads) {     // döşəmə ətraf torpaqdan aşağıda qalmasın
-    let m = -1e9; for (const i of [-1, -.5, 0, .5, 1]) for (const j of [-1, 0, 1]) { const u = i * (b.w / 2 + .6), v = j * (b.d / 2 + .6); m = Math.max(m, height(b.x + u * b.c - v * b.s, b.y + u * b.s + v * b.c)); }
-    b.h = Math.max(b.h, m - .3);
+  const shop = pads.find(b => b.shop); shop.h = nearRoads(shop.x + Math.sin(shop.rot) * shop.d / 2, shop.y - Math.cos(shop.rot) * shop.d / 2).get(0).z + .1;
+  for (let it = 0; it < 6; it++) {                           // yolun yanındakı evlər yol səviyyəsinə uyğunlaşsın
+    for (const b of pads) if (!b.shop) {     // döşəmə ətraf torpaqdan aşağıda qalmasın
+    let m = -1e9; for (const i of [-1, -.5, 0, .5, 1]) for (const j of [-1, 0, 1]) { const u = i * (b.w / 2 - .4), v = j * (b.d / 2 - .4); m = Math.max(m, height(b.x + u * b.c - v * b.s, b.y + u * b.s + v * b.c)); }
+    b.h = Math.max(b.h, m - 1.6);
+    }
   }
   const edge = (x, n) => {                                   // daxili/xarici şəbəkə tikişi
     const f = (a, b, t) => mix(a, b, t);
@@ -135,5 +154,5 @@ export function createGround(map, terr) {
     }
     return { rows, closed: r.closed, loop: !!r.loop };
   });
-  return { raw, surface, natural, nearRoads, roads, ribbons, pads, grid, dist, M, base, step, half };
+  return { raw, top: TOP, shop, surface, natural, nearRoads, roads, ribbons, pads, grid, dist, M, base, step, half };
 }

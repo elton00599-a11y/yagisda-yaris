@@ -1,1 +1,1 @@
-{"name":"kis-yarisi","private":true,"version":"0.2.0","type":"module","scripts":{"dev":"vite","build":"vite build","check":"node tools/check_ground.mjs"},"dependencies":{"three":"^0.188.0"},"devDependencies":{"vite":"^8.4.5"}}
+{"name":"kis-yarisi","private":true,"version":"0.2.0","type":"module","scripts":{"dev":"vite","build":"vite build","viewer":"vite build -c vite.viewer.config.js","check":"node tools/check_ground.mjs"},"dependencies":{"three":"^0.188.0"},"devDependencies":{"vite":"^8.4.5"}}

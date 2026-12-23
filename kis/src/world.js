@@ -12,7 +12,7 @@ export function buildTerrain(g, mat) {
     const a = noise(x / 23, n / 23), b = noise(x / 7 + 9, n / 7), e = Math.hypot(x + 10, n + 5) + a * 90, f = Math.min(1, Math.max(0, (e - 230) / 90)), near = Math.max(Math.abs(x), Math.abs(n)) < 330;
     c.copy(GR).lerp(GR2, a * .8 + b * .2).lerp(FC.copy(FOR).lerp(FOR2, a * .8 + b * .2), f);
     const d = near ? dryness(x, n) : Math.max(0, noise(x / 160 + 5, n / 130) - .68) * 2.6; if (d) c.lerp(b > .5 ? DR : DR2, Math.min(1, d));
-    if (slope > .75) c.lerp(ROCK, Math.min(.85, (slope - .75) * 1.6)); return c.multiplyScalar(.94 + hash(x, n) * .1);
+    const st = near ? 1.15 : .75; if (slope > st) c.lerp(ROCK, Math.min(near ? .6 : .85, (slope - st) * (near ? .8 : 1.6))); return c.multiplyScalar(.94 + hash(x, n) * .1);
   };
   const tri = (P, Cc, p) => { const [a, b, d] = p, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const x = (a[0] + b[0] + d[0]) / 3, n = -(a[2] + b[2] + d[2]) / 3; color(x, n, Math.hypot(nx, nz) / ny, a[1]); if (p.dirt) c.lerp(DIRT, p.dirt); for (const q of p.slice(0, 3)) { P.push(...q); Cc.push(c.r, c.g, c.b); } };
   const add = (P, Cc, name) => { const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); o.computeVertexNormals(); const m = new THREE.Mesh(o, mat); m.receiveShadow = true; m.name = name; G.add(m); };

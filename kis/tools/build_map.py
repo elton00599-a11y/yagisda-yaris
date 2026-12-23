@@ -88,16 +88,27 @@ for w in O['ways']:
         for h in getattr(g, 'geoms', [g]):
             if h.length > 4: roads.append(dict(osm=w['id'], name=w['tags'].get('name'), kind=w['tags']['highway'], width=ROAD_W, pts=h))
 corr = unary_union([LL.buffer(LOOP_W/2+1.2)]+[r['pts'].buffer(ROAD_W/2+0.6) for r in roads])
+# ---- istifadəçinin işarələdiyi dik yol (qırmızı): yolayrıcı -> şimal döngəsi; solu ilə boru; sağdan gələn yolda mağaza
+idx = lambda x, y: int(np.argmin(np.hypot(loop[:, 0]-x, loop[:, 1]-y)))
+climb = [idx(16, -158), idx(58, 192)]
+WALL_OFF, WALL_T = 4.75, .5                                         # solda evlərin hündür divarı, önündə nazik boru
+turn = idx(68, 121)                                                # divar yuxarıdakı sola dönməyə qədər
+t = np.roll(loop, -1, 0)-np.roll(loop, 1, 0); t /= np.hypot(*t.T)[:, None]; left = np.c_[-t[:, 1], t[:, 0]]
+corr = corr.union(LineString((loop+left*WALL_OFF)[climb[0]:turn]).buffer(.95))
+i = idx(33, -161); a = math.atan2(-t[i][1], -t[i][0])               # mağaza yolun şimalında, üzü yola
+SD, SW = 12.0, 11.0; q = loop[i]-left[i]*(LOOP_W/2+.9+SD/2)
+shop = dict(x=round(float(q[0]), 2), y=round(float(q[1]), 2), w=SW, d=SD, rot=round(a, 4))
 # ---- binalar
 def rect(cx, cy, w, d, a):
     c, s = math.cos(a), math.sin(a)
     return Polygon([(cx+x*c-y*s, cy+x*s+y*c) for x, y in ((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2))])
+SHOP = rect(shop['x'], shop['y'], SW+.6, SD, shop['rot']); print('mağaza', shop, 'yolla kəsişir:', SHOP.intersects(rlx := unary_union([LL.buffer(LOOP_W/2)]+[r['pts'].buffer(ROAD_W/2) for r in roads])))
 B = []; moved = shrunk = 0; dropped = []
 for ln in open(D+'/ref_buildings_px.txt'):
     if ln[0] == '#' or not ln.strip(): continue
     px, py, w, d, a, c = ln.split(); px, py, w, d, a = map(float, (px, py, w, d, a))
     x, y, w, d, a = (px-460.5)*S, (858-py)*S, w*S, d*S, -math.radians(a)
-    others = [b['poly'] for b in B if math.hypot(b['x']-x, b['y']-y) < 40]
+    others = [b['poly'] for b in B if math.hypot(b['x']-x, b['y']-y) < 40]+[SHOP]
     bad = lambda P: P.intersects(corr) or any(P.buffer(.25).intersects(o) for o in others)
     best = None
     for k in (1, .92, .84, .76, .68, .6):
@@ -123,6 +134,7 @@ from collections import Counter; print(Counter(b['roof'] for b in B), 'digər yo
 f = lambda P: [[round(float(a), 2), round(float(b), 2)] for a, b in P]
 js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
     center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
+    climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop,
     checkpoints=f([(p.x, p.y) for p in cps]), roads=[{**r, 'pts': f(r['pts'].coords)} for r in roads],
     buildings=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != 'poly'} for b in B],
     areas=[dict(tags=w['tags'], pts=f([nd[i] for i in w['nodes']])) for w in O['ways'] if 'highway' not in w['tags'] and 'building' not in w['tags']])
