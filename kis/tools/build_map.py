@@ -117,7 +117,7 @@ for w in json.load(open(D+'/user_walls.json'))['walls']:
         if Polygon(rect0(shop['x'], shop['y'], SW+1.2, SD, shop['rot'])).intersects(pt): continue
         q.append((x, y))
     if side < 0: q = q[::-1]
-    UW.append(dict(id=w['id'], kind=w['kind'], pts=q, **({'iron': w['iron']} if 'iron' in w else {}))); WC.append(LineString(q).buffer(1.35)); print('divar', w['id'], w['kind'], round(LineString(q).length), 'm')
+    UW.append(dict(id=w['id'], kind=w['kind'], pts=q, **{k: w[k] for k in ('door', 'plaster') if k in w})); WC.append(LineString(q).buffer(1.35)); print('divar', w['id'], w['kind'], round(LineString(q).length), 'm')
 AXES = unary_union([LL]+[r['pts'] for r in roads]); WCU = unary_union(WC); corr = corr.union(WCU)
 # ---- binalar
 def rect(cx, cy, w, d, a):

@@ -81,50 +81,14 @@ export function buildLowWall(P, pads, mats) {
 export function buildUserWalls(map, g, mats) {
   const G = new THREE.Group(); G.name = 'isarelenmis_divarlar'; G.userData = {};
   for (const w of map.walls) {
-    const P = userPath(w, g); let m;
-    if (w.iron) {                                            // divarın bir hissəsi köhnə dəmir darvazadır
-      const near = q => P.reduce((b, p, i) => Math.hypot(p.x - q[0], p.n - q[1]) < Math.hypot(P[b].x - q[0], P[b].n - q[1]) ? i : b, 0), a = near(w.iron.from), c = near(w.iron.to), spots = gateSpots(P, g.pads, 11);
-      m = new THREE.Group(); m.add(buildWall(map, g, mats, P.slice(0, a + 1), w.id * 7, spots.filter(k => k < a - 1)), buildWall(map, g, mats, P.slice(c), w.id * 7 + 2, spots.filter(k => k > c + 1).map(k => k - c)), buildIron(P.slice(a, c + 1), w.iron, mats)); m.userData = { iron: m.children[2].userData, gates: m.children[0].userData.gates + m.children[1].userData.gates };
-    } else m = w.kind === 'tall' ? buildWall(map, g, mats, P, w.id * 7) : buildLowWall(P, g.pads, mats); m.name = 'divar_' + w.id; G.userData[w.id] = m.userData; G.add(m); }
+    const P = userPath(w, g), m = w.kind === 'tall' ? buildWall(map, g, mats, P, w.id * 7, w) : buildLowWall(P, g.pads, mats);
+    m.name = 'divar_' + w.id; G.userData[w.id] = m.userData; G.add(m); }
   return G;
 }
-// köhnə dəmir darvaza: profil vərəqlər müxtəlif hündürlükdə, üstü nizamsız yola əyilib, sağ tərəf daha əyridir
-function buildIron(P, spec, mats) {
-  const b = new Builder(), G = new THREE.Group(), rand = rng(77), L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].n - P[i - 1].n)); const T = L.at(-1), R = (a, c) => a + rand() * (c - a);
-  const at = s => { s = Math.min(T, Math.max(0, s)); let i = 1; while (i < L.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1]), p = P[i - 1], q = P[i], m = (a, c) => a + (c - a) * t, a = at0(s - .8), c = at0(s + .8), l = Math.hypot(c[0] - a[0], c[1] - a[1]); return { x: m(p.x, q.x), n: m(p.n, q.n), z: m(p.z, q.z), r: [(c[1] - a[1]) / l, -(c[0] - a[0]) / l] }; };
-  function at0(s) { s = Math.min(T, Math.max(0, s)); let i = 1; while (i < L.length - 1 && L[i] < s) i++; const t = (s - L[i - 1]) / (L[i] - L[i - 1]); return [P[i - 1].x + (P[i].x - P[i - 1].x) * t, P[i - 1].n + (P[i].n - P[i - 1].n) * t]; }
-  const find = q => { let d = 1e9, k = 0; for (let s = 0; s <= T; s += .1) { const [x, n] = at0(s), e = Math.hypot(x - q[0], n - q[1]); if (e < d) { d = e; k = s; } } return k; };
-  const pt = (s, y, d) => { const p = at(s); return V(p.x + p.r[0] * d, p.z + y, -(p.n + p.r[1] * d)); }, both = (m, q, c) => { b.poly(m, q, c); b.poly(m, q.slice().reverse(), c); };
-  const tilt = s => .26 * Math.max(0, (s / T - .5) * 2) ** 1.4, RUST = [0x8b5a3c, 0x9a6a48, 0x7c4a34], SHEET = [0x6f8790, 0x5f7a80, 0x7d8f86, 0x93805f, 0x8b5a3c, 0x86949b, 0x5d6f78], frame = 0x43403c;
-  // bir vərəq: alt düz, yuxarısı bükülür; l/r tərəflər ayrı-ayrı əyilir
-  function sheet(s0, s1, y0, h) {
-    const col = SHEET[rand() * SHEET.length | 0], k = tilt((s0 + s1) / 2), kn = h * R(.62, .8), wild = rand() < .3, bend = [R(.02, .16), R(.02, .16)].map(v => v + (wild ? R(.05, .14) : 0) + k * .5), top = [h + R(-.1, .1), h + R(-.1, .1)], off = R(-.03, .03), at3 = (s, y, d) => pt(s + (y / h) * k * .5, y, d + off + k * y / h * .6);
-    both('metal', [at3(s0, y0, 0), at3(s1, y0, 0), at3(s1, kn, .02), at3(s0, kn, .02)], col); both('metal', [at3(s0, kn, .02), at3(s1, kn, .02), at3(s1, top[1], bend[1]), at3(s0, top[0], bend[0])], col);
-    if (rand() < .55) { const u = R(s0, s1 - .25), v = R(.2, 1.2), w = R(.15, .3); b.poly('plain', [at3(u, y0 + .02, .012), at3(u + w, y0 + .02, .012), at3(u + w * .8, y0 + v, .014), at3(u + w * .2, y0 + v * .85, .014)], RUST[rand() * 3 | 0]); } // pas ləkəsi
-    if (rand() < .12) { const u = R(s0, s1), e = h + R(.15, .4); both('plain', [at3(u, h * .6, -.02), at3(u + .05, h * .6, -.02), at3(u + .05 + R(-.2, .2), e, R(.1, .4)), at3(u + R(-.2, .2), e, R(.1, .4))], RUST[rand() * 3 | 0]); } // çıxmış dəmir zolaq
-  }
-  const gs = find(spec.gate), ds = find(spec.door), GW = 2.35, DW = .5, holes = [[gs - GW - .2, gs + GW + .2], [ds - DW - .1, ds + DW + .1]].sort((a, c) => a[0] - c[0]);
-  let s = 0; while (s < T - .05) { const h = holes.find(q => s >= q[0] - .02 && s < q[1] - .02); if (h) { s = h[1]; continue; } const nx = holes.find(q => q[0] > s), e = Math.min(T, nx ? nx[0] : T); let w = R(.75, 1.05); if (e - s - w < .45) w = e - s; sheet(s, s + w, -.5, R(2.6, 3)); s += w; }
-  for (const y of [.55, 1.7]) for (let u = 0; u < T - .1; u += .9) { if (holes.some(q => u + .9 > q[0] && u < q[1])) continue; const v = Math.min(T, u + .9), d = -.1; both('plain', [pt(u, y, d + tilt(u) * y / 3 * .6), pt(v, y, d + tilt(v) * y / 3 * .6), pt(v, y + .09, d + tilt(v) * y / 3 * .6), pt(u, y + .09, d + tilt(u) * y / 3 * .6)], frame); }
-  const posts = [0, T, ...holes.flat()]; for (let u = 2.4; u < T - 1; u += 2.4) if (posts.every(q => Math.abs(q - u) > 1)) posts.push(u);
-  posts.forEach(u => { const k = tilt(u), a = pt(u, 0, -.08), c = pt(u + k * .4, 2.75, -.08 + k * .55); const w = .06, X = V(w, 0, 0), Z = V(0, 0, w); for (const [i, j] of [[X, Z], [Z, X.clone().negate()], [X.clone().negate(), Z.clone().negate()], [Z.clone().negate(), X]]) both('plain', [a.clone().add(i).setY(a.y - 1.2), a.clone().add(j).setY(a.y - 1.2), c.clone().add(j), c.clone().add(i)], frame); });
-  const place = (s, fn) => { const p = at(s); b.at(p.x, p.z, -p.n, Math.atan2(p.r[0], -p.r[1]), fn); }, tf = (M, fn) => { b.st.push(b.m.clone()); b.m.multiply(M); fn(); b.m = b.st.pop(); };
-  // böyük darvaza: sol tay düz, sağ tay sallanıb və yola tərəf bir az əyilib
-  place(gs, () => { for (const q of [-1, 1]) {
-    const M = new THREE.Matrix4().makeTranslation(q * GW, 0, 0); if (q > 0) M.multiply(new THREE.Matrix4().makeRotationZ(.055)).multiply(new THREE.Matrix4().makeRotationX(.05));
-    tf(M, () => { const w = GW - .05, c = -q * w / 2; const col = 0x4a6a74; for (const x of [c - w / 2 + .05, c + w / 2 - .05]) b.box('plain', x, .06, 0, .09, 2.72, .08, frame); for (const y of [.08, 1.35, 2.66]) b.box('plain', c, y, 0, w, .09, .08, frame);
-      for (let i = 0; i < 3; i++) { const x0 = c - w / 2 + w / 3 * i, x1 = x0 + w / 3, h0 = 2.78 + R(-.08, .16), h1 = 2.78 + R(-.08, .16), d0 = R(.05, .2), d1 = R(.05, .2); both('metal', [V(x0, -.3, .05), V(x1, -.3, .05), V(x1, 2.25, .05), V(x0, 2.25, .05)], q > 0 && i === 1 ? 0x5d7880 : col); both('metal', [V(x0, 2.25, .05), V(x1, 2.25, .05), V(x1, h1, d1), V(x0, h0, d0)], q > 0 && i === 1 ? 0x5d7880 : col); }
-      for (const [x, y] of [[c - q * w / 2 + q * .14, 1.15]]) { b.box('plain', x, y, .09, .05, .34, .06, 0xb9a06a); } for (const y of [.35, 2.3]) b.box('plain', q * -.08, y, .08, .3, .07, .05, RUST[0]);
-      for (const y of [.75, 2]) b.box('plain', c, y, .07, w - .1, .07, .04, 0x33464c);
-    }); }
-    for (const q of [-1, 1]) { b.box('plain', q * (GW + .1), -1, -.03, .2, 4.05, .2, 0x33464c); b.box('plain', q * (GW + .1), 3.05, -.03, .28, .06, .28, 0x33464c); } });
-  // keçid: dar dəmir qapı, hasarla bir səviyyədə; heç nə yola çıxmır
-  place(ds, () => { for (const q of [-1, 1]) b.box('plain', q * (DW + .05), -.8, -.02, .1, 3, .12, frame); b.box('plain', 0, 2.1, -.02, DW * 2 + .2, .1, .12, frame); b.box('stone', 0, -.8, -.04, DW * 2, .84, .3, 0xb9b2a4); b.box('metal', 0, .05, -.05, DW * 2 - .03, 2.03, .05, 0x3f6250); for (const y of [.2, 1.05, 1.9]) b.box('plain', 0, y, -.015, DW * 2 - .1, .07, .03, 0x2f4a3c); b.box('plain', DW - .14, 1, 0, .05, .2, .05, 0xc9a24a); both('metal', [V(-DW - .1, 2.2, -.02), V(DW + .1, 2.2, -.02), V(DW + .1, 2.95, .16), V(-DW - .1, 2.75, .07)], 0x7d8f86); });
-  G.add(...meshes(b, mats)); G.userData = { length: +T.toFixed(1), gate: +gs.toFixed(1), door: +ds.toFixed(1) }; return G;
-}
 const normals = P => P.map((p, i) => { const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(c.x - a.x, c.n - a.n); return [(c.n - a.n) / l, -(c.x - a.x) / l]; }); // yola tərəf (sağ)
-export function buildWall(map, g, mats, path = null, seed = 21, spots = null) {
-  const t = map.wall.t, own = !!path, P = path ?? leftPath(map, g, map.wall.offset, 0), b = new Builder(), rand = rng(seed), G = new THREE.Group(); G.name = 'ev_divari'; const gates = spots ?? (own ? gateSpots(P, g.pads, 11) : []);
+export function buildWall(map, g, mats, path = null, seed = 21, spec = {}) {
+  const t = map.wall.t, own = !!path, P = path ?? leftPath(map, g, map.wall.offset, 0), b = new Builder(), rand = rng(seed), G = new THREE.Group(); G.name = 'ev_divari'; let gates = own ? gateSpots(P, g.pads, 11) : [], door = -1;
+  if (spec.door) { door = P.reduce((m, p, i) => Math.hypot(p.x - spec.door[0], p.n - spec.door[1]) < Math.hypot(P[m].x - spec.door[0], P[m].n - spec.door[1]) ? i : m, 0); gates = gates.filter(k => Math.abs(k - door) > 7); }
   const nr = normals(P);
   const at = (i, d, y) => V(P[i].x + nr[i][0] * d, y, -(P[i].n + nr[i][1] * d));
   const KIND = [['stone', 0xe6dccb], ['plaster', 0xf1e6cf], ['stone', 0xdcd3c4], ['brick', 0xc9785a], ['plaster', 0xdfe6e0], ['stone', 0xf0dcc0]];
@@ -139,7 +103,7 @@ export function buildWall(map, g, mats, path = null, seed = 21, spots = null) {
       k = e; continue;
     }
     let e = k; const len = 3 + (rand() * 2 | 0); while (e < P.length - 1 && e - k < len && !P[e + 1].up) e++; if (e === k) { k++; continue; }
-    const [mat, col] = KIND[sec++ % KIND.length], hi = Math.max(P[k].z, P[e].z), top = hi + 3.7 + rand() * .9, bot = i => P[i].z - 3, F = t / 2, K = -t / 2;
+    const [mat, col] = spec.plaster ? ['plaster', parseInt(spec.plaster, 16)] : KIND[sec % KIND.length], _ = sec++, hi = Math.max(P[k].z, P[e].z), top = hi + 3.7 + rand() * .9, bot = i => P[i].z - 3, F = t / 2, K = -t / 2;
     for (let i = k; i < e; i++) {
       const q = (d, y0, y1, m, c) => [at(i, d, y0(i)), at(i + 1, d, y0(i + 1)), at(i + 1, d, y1), at(i, d, y1)], base = j => P[j].z + .7; total += P[i].x === P[i + 1].x ? 0 : Math.hypot(P[i + 1].x - P[i].x, P[i + 1].n - P[i].n);
       b.poly(mat, q(F, base, top), col); b.poly('stone', [at(i, F + .07, bot(i)), at(i + 1, F + .07, bot(i + 1)), at(i + 1, F + .07, base(i + 1)), at(i, F + .07, base(i))], 0xc4beb2); b.poly('stone', [at(i, F + .07, base(i)), at(i + 1, F + .07, base(i + 1)), at(i + 1, F, base(i + 1) + .05), at(i, F, base(i) + .05)], 0xd8d0c0);
@@ -149,13 +113,15 @@ export function buildWall(map, g, mats, path = null, seed = 21, spots = null) {
       b.poly('plain', [at(i, F, y), at(i + 1, F, y), at(i + 1, O, y), at(i, O, y)], 0x5f3d25); b.poly('plain', [at(i, O, y), at(i + 1, O, y), at(i + 1, O, y + .1), at(i, O, y + .1)], 0x8a9197); b.poly('metal', [at(i, O, y + .1), at(i + 1, O, y + .1), at(i + 1, I, y + .42), at(i, I, y + .42)], 0xa9b2b9); b.poly('plain', [at(i + 1, I, y), at(i, I, y), at(i, I, y + .42), at(i + 1, I, y + .42)], 0x8a9197);
       // pəncərələr: sokoldan yuxarıda qalan hündürlüyə görə bir və ya iki sıra
       const A = at(i, F, 0), B = at(i + 1, F, 0), m = A.clone().add(B).multiplyScalar(.5), ry = Math.atan2(-(B.z - A.z), B.x - A.x), g0 = Math.max(P[i].z, P[i + 1].z), room = top - g0;
-      if ((i - k) % 2 === (e - k > 3 ? 1 : 0) && !gates.some(q => q === i || q === i + 1)) b.at(m.x, 0, m.z, ry, () => { win(b, 0, top - 1.95, .95, 1.25, { lintel: mat === 'plaster' ? 0 : 0xb8674a, shut: sec % 3 === 1 ? 0x4f7a66 : 0 }); if (room > 5.6) win(b, 0, top - 4.5, .95, 1.2, { lintel: mat === 'plaster' ? 0 : 0xb8674a }); });
+      if ((i - k) % 2 === (e - k > 3 ? 1 : 0) && ![...gates, door].some(q => q === i || q === i + 1)) b.at(m.x, 0, m.z, ry, () => { win(b, 0, top - 1.95, .95, 1.25, { lintel: mat === 'plaster' ? 0 : 0xb8674a, shut: sec % 3 === 1 ? 0x4f7a66 : 0 }); if (room > 5.6) win(b, 0, top - 4.5, .95, 1.2, { lintel: mat === 'plaster' ? 0 : 0xb8674a }); });
     }
     for (const [j, s] of [[k, 0], [e, 1]]) { const lo = P[j].z - 3, q = [at(j, K, lo), at(j, F, lo), at(j, F, top), at(j, K, top)]; b.poly(mat, s ? q.slice().reverse() : q, col); b.poly(mat, s ? q : q.slice().reverse(), col); const c = [at(j, F + .32, top), at(j, F + .32, top + .1), at(j, K - .1, top + .42), at(j, K - .1, top)]; b.poly('plain', c, 0x8a9197); b.poly('plain', c.slice().reverse(), 0x8a9197); }
     for (let y = P[k].z + .5; y < top - .6; y += .62) { const c = at(k, F, 0), n = Math.round(y / .62) & 1; b.at(c.x, y, c.z, Math.atan2(nr[k][0], -nr[k][1]), () => b.box('brick', .14, 0, -.02, n ? .5 : .34, .5, .16, 0xb8674a, 'fix', 'kb')); }
     k = e;
   }
   gates.forEach((q, j) => placeGate(b, P, nr, q, 2.6, 2.3, LEAF[(j + seed) % 4], true));
+  // keçid: 1 m enində dəmir qapı, divarla bir səviyyədə, yola çıxmır
+  if (door >= 0) { const [x, n] = spec.door, p = P[door], l = nr[door], d = (x - p.x) * l[0] + (n - p.n) * l[1]; b.at(x - l[0] * d + l[0] * (t / 2 + .075), p.z - .02, -(n - l[1] * d + l[1] * (t / 2 + .075)), Math.atan2(l[0], -l[1]), () => { b.box('metal', 0, 0, .01, 1, 2.05, .03, 0x3f6250, 'fix', 'k'); for (const s of [-1, 1]) b.box('plain', s * .55, -.3, .015, .1, 2.45, .05, 0x43403c, 'fix', 'k'); b.box('plain', 0, 2.05, .015, 1.2, .1, .05, 0x43403c, 'fix', 'k'); for (const y of [.15, 1, 1.85]) b.box('plain', 0, y, .03, .9, .07, .02, 0x2f4a3c, 'fix', 'k'); b.box('plain', .36, .95, .04, .05, .2, .03, 0xc9a24a, 'fix', 'k'); b.box('stone', 0, -.6, .01, 1, .62, .03, 0xb9b2a4, 'fix', 'k'); }); }
   G.add(...meshes(b, mats)); G.userData = { length: Math.round(total), sections: sec, gates: gates.length }; return G;
 }
 // ---------------- mağaza: lokal +z = yola tərəf; bina z -6…1.4, həyət 1.4…6
