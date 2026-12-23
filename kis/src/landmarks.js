@@ -49,7 +49,9 @@ function meshes(b, mats) {
 // istifadəçi divarı: nöqtələr map.json-dadır, hündürlük yanındakı yoldan götürülür
 function userPath(w, g) {
   const m = w.pts[w.pts.length >> 1], own = [...g.nearRoads(...m)].sort((a, b) => a[1].d - b[1].d)[0][0];
-  return w.pts.map(([x, n]) => ({ x, n, z: g.nearRoads(x, n).get(own).z, up: false }));
+  return w.pts.map(([x, n]) => {                             // yoldan aralı nöqtələrdə divar torpağa uyğunlaşır
+    const o = g.nearRoads(x, n).get(own) ?? { z: g.surface(x, n), d: 99 }, y = g.surface(x, n), far = w.join && o.d > g.roads[own].width / 2 + 2.4; return { x, n, z: far ? Math.max(o.z - 1.5, y) : o.z, low: Math.min(o.z, y), up: false };
+  });
 }
 // hər divarın arxasındakı ev üçün darvaza yeri (nöqtə indeksi)
 function gateSpots(P, pads, gap) {
@@ -87,7 +89,7 @@ export function buildUserWalls(map, g, mats) {
 }
 const normals = P => P.map((p, i) => { const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(c.x - a.x, c.n - a.n); return [(c.n - a.n) / l, -(c.x - a.x) / l]; }); // yola tərəf (sağ)
 export function buildWall(map, g, mats, path = null, seed = 21, spec = {}) {
-  const t = map.wall.t, own = !!path, P = path ?? leftPath(map, g, map.wall.offset, 0), b = new Builder(), rand = rng(seed), G = new THREE.Group(); G.name = 'ev_divari'; let gates = own ? gateSpots(P, g.pads, 11) : [], door = -1;
+  const t = map.wall.t, own = !!path, P = path ?? leftPath(map, g, map.wall.offset, 0), b = new Builder(), rand = rng(seed), G = new THREE.Group(); G.name = 'ev_divari'; let gates = own && (!spec.join || P.length > 12) ? gateSpots(P, g.pads, 11) : [], door = -1;
   if (spec.door) { door = P.reduce((m, p, i) => Math.hypot(p.x - spec.door[0], p.n - spec.door[1]) < Math.hypot(P[m].x - spec.door[0], P[m].n - spec.door[1]) ? i : m, 0); gates = gates.filter(k => Math.abs(k - door) > 7); }
   const nr = normals(P);
   const at = (i, d, y) => V(P[i].x + nr[i][0] * d, y, -(P[i].n + nr[i][1] * d));
@@ -103,7 +105,7 @@ export function buildWall(map, g, mats, path = null, seed = 21, spec = {}) {
       k = e; continue;
     }
     let e = k; const len = 3 + (rand() * 2 | 0); while (e < P.length - 1 && e - k < len && !P[e + 1].up) e++; if (e === k) { k++; continue; }
-    const [mat, col] = spec.plaster ? ['plaster', parseInt(spec.plaster, 16)] : KIND[sec % KIND.length], _ = sec++, hi = Math.max(P[k].z, P[e].z), top = hi + 3.7 + rand() * .9, bot = i => P[i].z - 3, F = t / 2, K = -t / 2;
+    const [mat, col] = spec.plaster ? ['plaster', parseInt(spec.plaster, 16)] : KIND[sec % KIND.length], _ = sec++, hi = Math.max(P[k].z, P[e].z), top = hi + 3.7 + rand() * .9, bot = i => (P[i].low ?? P[i].z) - 3, F = t / 2, K = -t / 2;
     for (let i = k; i < e; i++) {
       const q = (d, y0, y1, m, c) => [at(i, d, y0(i)), at(i + 1, d, y0(i + 1)), at(i + 1, d, y1), at(i, d, y1)], base = j => P[j].z + .7; total += P[i].x === P[i + 1].x ? 0 : Math.hypot(P[i + 1].x - P[i].x, P[i + 1].n - P[i].n);
       b.poly(mat, q(F, base, top), col); b.poly('stone', [at(i, F + .07, bot(i)), at(i + 1, F + .07, bot(i + 1)), at(i + 1, F + .07, base(i + 1)), at(i, F + .07, base(i))], 0xc4beb2); b.poly('stone', [at(i, F + .07, base(i)), at(i + 1, F + .07, base(i + 1)), at(i + 1, F, base(i + 1) + .05), at(i, F, base(i) + .05)], 0xd8d0c0);
@@ -112,7 +114,7 @@ export function buildWall(map, g, mats, path = null, seed = 21, spec = {}) {
       b.poly('brick', [at(i, F + .12, y - .3), at(i + 1, F + .12, y - .3), at(i + 1, F + .12, y), at(i, F + .12, y)], 0xb8674a); b.poly('brick', [at(i, F, y - .3), at(i + 1, F, y - .3), at(i + 1, F + .12, y - .3), at(i, F + .12, y - .3)], 0xa05a40);
       b.poly('plain', [at(i, F, y), at(i + 1, F, y), at(i + 1, O, y), at(i, O, y)], 0x5f3d25); b.poly('plain', [at(i, O, y), at(i + 1, O, y), at(i + 1, O, y + .1), at(i, O, y + .1)], 0x8a9197); b.poly('metal', [at(i, O, y + .1), at(i + 1, O, y + .1), at(i + 1, I, y + .42), at(i, I, y + .42)], 0xa9b2b9); b.poly('plain', [at(i + 1, I, y), at(i, I, y), at(i, I, y + .42), at(i + 1, I, y + .42)], 0x8a9197);
     }
-    for (const [j, s] of [[k, 0], [e, 1]]) { const lo = P[j].z - 3, q = [at(j, K, lo), at(j, F, lo), at(j, F, top), at(j, K, top)]; b.poly(mat, s ? q.slice().reverse() : q, col); b.poly(mat, s ? q : q.slice().reverse(), col); const c = [at(j, F + .32, top), at(j, F + .32, top + .1), at(j, K - .1, top + .42), at(j, K - .1, top)]; b.poly('plain', c, 0x8a9197); b.poly('plain', c.slice().reverse(), 0x8a9197); }
+    for (const [j, s] of [[k, 0], [e, 1]]) { const lo = (P[j].low ?? P[j].z) - 3, q = [at(j, K, lo), at(j, F, lo), at(j, F, top), at(j, K, top)]; b.poly(mat, s ? q.slice().reverse() : q, col); b.poly(mat, s ? q : q.slice().reverse(), col); const c = [at(j, F + .32, top), at(j, F + .32, top + .1), at(j, K - .1, top + .42), at(j, K - .1, top)]; b.poly('plain', c, 0x8a9197); b.poly('plain', c.slice().reverse(), 0x8a9197); }
     for (let y = P[k].z + .5; y < top - .6; y += .62) { const c = at(k, F, 0), n = Math.round(y / .62) & 1; b.at(c.x, y, c.z, Math.atan2(nr[k][0], -nr[k][1]), () => b.box('brick', .14, 0, -.02, n ? .5 : .34, .5, .16, 0xb8674a, 'fix', 'kb')); }
     k = e;
   }

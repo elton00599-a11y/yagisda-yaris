@@ -144,6 +144,70 @@ for ln in open(D+'/ref_buildings_px.txt'):
     k, r, t, P = best; moved += r > 0; shrunk += k < 1
     if r > 5: print(f'  ev ({x:.0f},{y:.0f}) divarın arxasına {r:.1f} m çəkildi, ölçü x{k}')
     B.append(dict(x=x+r*math.cos(t), y=y+r*math.sin(t), w=w*k, d=d*k, rot=a, roof=c, poly=P))
+# ---- birləşdirici divarlar: yol qırağındakı evlərin küncləri qonşu divara/evə birləşir, küçə bütöv olur
+MAXGAP = 80
+def left_runs():
+    out = [[]]
+    for i in range(climb[0], turn):
+        p = loop[i]+left[i]*WALL_OFF
+        if any(r['pts'].distance(Point(p)) < ROAD_W/2+.9 for r in roads): out.append([])
+        else: out[-1].append(tuple(p))
+    return [q for q in out if len(q) > 1]
+ALLW = [w['pts'] for w in UW]+left_runs(); JOIN = []
+def joins(axis, hw, closed, me, plaster=None):
+    LN = axis.length; A = lambda u: axis.interpolate(u % LN if closed else min(LN, max(0, u)))
+    def nrm(u):
+        a, b = A(u-1), A(u+1); l = a.distance(b) or 1; return -(b.y-a.y)/l, (b.x-a.x)/l
+    def sd(p):
+        u = axis.project(Point(p)); c = A(u); n = nrm(u); return u, (p[0]-c.x)*n[0]+(p[1]-c.y)*n[1]
+    for side in (1, -1):
+        W_, H_ = [], []
+        for w in ALLW:
+            q = [sd(p) for p in w]; q = [(u, d*side) for u, d in q if 0 < d*side < hw+2.2]
+            if len(q) > 1 and len(q) > .6*len(w):
+                us = sorted(u for u, _ in q); g = max(range(1, len(us)), key=lambda i: us[i]-us[i-1])
+                if closed and us[g]-us[g-1] > LN/2: us = [u if i >= g else u+LN for i, u in enumerate(us)]
+                W_.append((min(us), hw+1.25, max(us), hw+1.25, None))
+        obst = [(b['x'], b['y'], b['w']-1.3, b['d']-1.3, b['rot'], b) for b in B]+[(shop['x'], shop['y'], SW-.6, SD-1.2, shop['rot'], None)]
+        for x, y, w, d, a, b in obst:
+            q = sorted(((lambda t: (t[1]*side, t[0]))(sd(p)) for p in rect0(x, y, w, d, a)))[:2]
+            if q[0][0] < hw or q[0][0] > hw+11 or abs(q[0][1]-q[1][1]) > 40: continue
+            (d0, u0), (d1, u1) = sorted(q, key=lambda t: t[1]); m = (u0+u1)/2
+            if any(e[0]-1 < v < e[2]+1 for e in W_ for v in (m, m+LN)): continue
+            H_.append((u0, d0, u1, d1, b))
+        H_.sort(key=lambda e: min(e[1], e[3])); keep = []
+        for e in H_:                                              # arxada qalan ev öndəkinin kölgəsindədirsə, sayılmır
+            if not any(k[0]-1 < (e[0]+e[2])/2 < k[2]+1 for k in keep): keep.append(e)
+        E = sorted(W_+keep)
+        if closed and E: E.append((E[0][0]+LN, E[0][1], E[0][2]+LN, E[0][3], E[0][4]))
+        for a, b in zip(E, E[1:]):
+            g = b[0]-a[2]
+            if g < .8 or g > MAXGAP: continue
+            n = max(2, round(g/2)); pts = []
+            for i in range(n+1):
+                t = i/n; u = a[2]+g*t; dd = a[3]+(b[1]-a[3])*t; k = nrm(u)
+                if g > 18: e = min(9, g*.35); q0 = max(0, 1-g*t/e); q1 = max(0, 1-g*(1-t)/e); dd = hw+1.25+(a[3]-hw-1.25)*q0+(b[1]-hw-1.25)*q1   # uzun boşluqda yolun kənarı ilə
+                c = A(u)
+                for _ in range(40):                              # kənar evin içindən keçməsin: yola yaxınlaşdır
+                    p = Point(c.x+k[0]*dd*side, c.y+k[1]*dd*side)
+                    if dd <= hw+.95 or not any(q['poly'].distance(p) < .5 for q in B if q is not a[4] and q is not b[4]): break
+                    dd = max(hw+.95, dd-.4)
+                pts.append((p.x, p.y))
+            ends = LineString([pts[0], pts[-1]])
+            if any(q and ends.intersection(q['poly'].buffer(-.8)).length > 3 for q in (a[4], b[4])): continue   # evin öz qabağını dolanmasın
+            if a[4] and b[4] and LineString(pts).length > 1.35*ends.length and ends.length < 30: continue   # yanaşı evlərin qabağında çıxıntı olmasın
+            run = [[]]
+            for p in pts:
+                P = Point(p); cl = any(r is not me and r['pts'].distance(P) < ROAD_W/2+.5 for r in roads) or (not closed and LL.distance(P) < LOOP_W/2+.6) or axis.distance(P) < hw+.6
+                if cl: run.append([])
+                else: run[-1].append(p)
+            for q in run:
+                if len(q) < 2 or LineString(q).length < (1.5 if len(run) == 1 else 4): continue
+                JOIN.append(dict(id=101+len(JOIN), kind='tall', join=True, pts=q if side > 0 else q[::-1], **({'plaster': plaster} if plaster else {})))
+joins(LL, LOOP_W/2, True, None)
+for r in roads:
+    if r['osm'] in ('857618271', '857596083') and r['pts'].distance(Point(-60, -100)) < 120: joins(r['pts'], ROAD_W/2, False, r, 'f1e6cf' if r['osm'] == '857618271' else None)
+jl = sum(LineString(w['pts']).length for w in JOIN); print(f'birləşdirici divar: {len(JOIN)} ədəd, {jl:.0f} m; ev içindən keçən:', [w['id'] for w in JOIN if any(LineString(w['pts'][1:-1]).intersects(b['poly'].buffer(-1.2)) for b in B if len(w['pts']) > 3)])
 N = 9; L = LL.length
 cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]
 # ---- yoxlamalar
@@ -157,7 +221,7 @@ from collections import Counter; print(Counter(b['roof'] for b in B), 'digər yo
 f = lambda P: [[round(float(a), 2), round(float(b), 2)] for a, b in P]
 js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
     center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
-    climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop, walls=[{**w, 'pts': f(w['pts'])} for w in UW],
+    climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop, walls=[{**w, 'pts': f(w['pts'])} for w in UW+JOIN],
     checkpoints=f([(p.x, p.y) for p in cps]), roads=[{**r, 'pts': f(r['pts'].coords)} for r in roads],
     buildings=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != 'poly'} for b in B],
     areas=[dict(tags=w['tags'], pts=f([nd[i] for i in w['nodes']])) for w in O['ways'] if 'highway' not in w['tags'] and 'building' not in w['tags']])
