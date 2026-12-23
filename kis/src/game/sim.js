@@ -37,6 +37,12 @@ export function createSim(R, g, map) {
     car = { kind, K, body, v, steer: 0, S0, speed: 0, up: 1, air: 0, input: { t: 0, b: 0, s: 0 } }; return car;
   }
   function place(i) { const p = pose(i); car.body.setTranslation(p, true); car.body.setRotation(p.q, true); car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); car.body.setAngvel({ x: 0, y: 0, z: 0 }, true); car.steer = 0; car.air = 0; }
+  // istənilən yolun ən yaxın nöqtəsinə, maşının baxdığı istiqamətə uyğun qoy
+  function placeRoad() {
+    const p = car.body.translation(), f = rot(car.body.rotation(), 0, 0, 1); let b = 1e9, r = 0, k = 0; g.roads.forEach((q, i) => q.pts.forEach((t, j) => { if (Math.max(Math.abs(t[0]), Math.abs(t[1])) > 292) return; const d = (t[0] - p.x) ** 2 + (t[1] + p.z) ** 2; if (d < b) { b = d; r = i; k = j; } }));
+    const q = g.roads[r], n = q.pts.length, at = i => q.closed ? (i + n) % n : clamp(i, 0, n - 1), a = at(k + 2), c = at(k - 2), dx = q.pts[a][0] - q.pts[c][0], dz = -(q.pts[a][1] - q.pts[c][1]), s = dx * f[0] + dz * f[2] >= 0 ? 1 : -1, h = Math.atan2(dx * s, dz * s), pt = -Math.atan2((q.z[a] - q.z[c]) * s, Math.hypot(dx, dz) || 1), cy = Math.cos(h / 2), sy = Math.sin(h / 2), cx = Math.cos(pt / 2), sx = Math.sin(pt / 2);
+    car.body.setTranslation({ x: q.pts[k][0], y: q.z[k] + .4, z: -q.pts[k][1] }, true); car.body.setRotation({ x: cy * sx, y: sy * cx, z: -sy * sx, w: cy * cx }, true); car.body.setLinvel({ x: 0, y: 0, z: 0 }, true); car.body.setAngvel({ x: 0, y: 0, z: 0 }, true); car.steer = 0; car.air = 0;
+  }
   const rot = (q, x, y, z) => { const a = q.w * x + q.y * z - q.z * y, b = q.w * y + q.z * x - q.x * z, c = q.w * z + q.x * y - q.y * x, d = -q.x * x - q.y * y - q.z * z; return [a * q.w - d * q.x - b * q.z + c * q.y, b * q.w - d * q.y - c * q.x + a * q.z, c * q.w - d * q.z - a * q.y + b * q.x]; };
   // input: t qaz 0..1, b əyləc 0..1, s sükan -1..1 (+ sola)
   function step(inp) {
@@ -51,7 +57,7 @@ export function createSim(R, g, map) {
   }
   // dövrədəki yer
   function locate(p, last = -1) { let b = 1e9, k = 0; const near = last >= 0; for (let j = near ? -14 : 0; j < (near ? 15 : N); j++) { const i = (((near ? last : 0) + j) % N + N) % N, d = (L.pts[i][0] - p.x) ** 2 + (L.pts[i][1] + p.z) ** 2 + (L.z[i] - p.y) ** 2 * .2; if (d < b) { b = d; k = i; } } return { i: k, d: Math.sqrt(b) }; }
-  return { world, R, DT, N, L, setCar, place, pose, step, locate, rot, box, get car() { return car; }, stat };
+  return { world, R, DT, N, L, setCar, place, placeRoad, pose, step, locate, rot, box, get car() { return car; }, stat };
 }
 // bot: xətti izləyir, döngədən əvvəl yavaşlayır
 export function bot(sim, i, k = 1) {
