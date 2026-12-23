@@ -20,10 +20,23 @@ function start(saved) {
   // ---- işarələr
   let marks = Array.isArray(saved) ? saved : [], mode = null, path = null;
   const label = (n, hex) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#' + hex.toString(16).padStart(6, '0'); x.beginPath(); x.arc(32, 32, 29, 0, 7); x.fill(); x.lineWidth = 5; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff'; x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 32, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, depthTest: false, toneMapped: false, fog: false })); s.scale.setScalar(.06); s.renderOrder = 10; return s; };
+  // işarələr səhifənin bazasında da saxlanılır ki, kopyalamadan oxunsun; hər cihazın öz sənədi var
+  let db = null, last = null, busy = false, sent = marks.length > 0; const say = t => { $('sync').textContent = t; };
+  let dev = null; try { dev = localStorage.getItem(KEY + '-cihaz'); } catch { } if (!dev) { dev = 'c' + Math.random().toString(36).slice(2, 12); try { localStorage.setItem(KEY + '-cihaz', dev); } catch { } }
+  async function save() {
+    if (!db || busy || (!marks.length && !sent)) return; const j = JSON.stringify(marks); if (j === last) return; busy = true; let ok = true;
+    try { await db.doc('marks/' + dev).set({ json: j, text: marks.length ? text() : '', count: marks.length, at: Date.now() }); last = j; sent = true; say(marks.length ? `${marks.length} işarə yadda saxlanıldı.` : 'İşarələr silindi.'); } catch { ok = false; say('Yadda saxlanılmadı. "İşarələri kopyala" düyməsindən istifadə edin.'); }
+    busy = false; if (ok && JSON.stringify(marks) !== last) save();
+  }
+  async function connect() {
+    try { db = await window.claude?.use?.('db') ?? null; } catch { } if (!db) { if (marks.length) say('İşarələr yalnız bu cihazdadır. Göndərmək üçün kopyalayın.'); return; }
+    if (marks.length) return save();
+    try { const s = await db.collection('marks').get(), d = s.docs.map(x => x.data()).filter(x => x.count > 0).sort((a, b) => b.at - a.at)[0]; if (d && !marks.length && !sent) { const m = JSON.parse(d.json); if (Array.isArray(m)) { marks = m; redraw(); } } } catch { }
+  }
   function redraw() {
     ink.traverse(o => { o.geometry?.dispose?.(); o.material?.map?.dispose(); o.material?.dispose?.(); }); ink.clear();
     marks.forEach((m, i) => { const p = m.p.map(a => V(...a)); if (p.length > 1) { const c = new THREE.CatmullRomCurve3(p), t = new THREE.Mesh(new THREE.TubeGeometry(c, p.length * 4, m.r, 6), new THREE.MeshBasicMaterial({ color: HEX[m.c], depthTest: false, transparent: true, opacity: .85, toneMapped: false, fog: false })); t.renderOrder = 9; ink.add(t); } const s = label(i + 1, HEX[m.c]); s.position.copy(p[0]); ink.add(s); });
-    for (const i of ['undo', 'clear', 'copy']) $(i).disabled = !marks.length; $('out').hidden = true; try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch { } window.claude?.hot?.snapshot(() => ({ marks })); ask();
+    for (const i of ['undo', 'clear', 'copy']) $(i).disabled = !marks.length; $('out').hidden = true; try { localStorage.setItem(KEY, JSON.stringify(marks)); } catch { } window.claude?.hot?.snapshot(() => ({ marks })); save(); ask();
   }
   // ekrandakı nöqtələr -> modeldəki yerlər: dərinlik bir dəfə çəkilib oxunur
   const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
@@ -45,7 +58,7 @@ function start(saved) {
   el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   const text = () => 'Kiş 3D işarələri (şərq, şimal, hündürlük; metr)\n' + marks.map((m, i) => { const s = Math.ceil(m.p.length / 10), p = m.p.filter((_, k) => k % s === 0 || k === m.p.length - 1); return `${i + 1}. ${AD[m.c]} ${p.length > 1 ? 'xətt' : 'nöqtə'}: ` + p.map(a => `(${a[0]}, ${-a[2]}, ${a[1]})`).join(' '); }).join('\n');
   $('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = 'Kopyalandı'; setTimeout(() => b.textContent = 'İşarələri kopyala', 1800); } catch { const o = $('out'); o.hidden = false; o.value = text(); o.focus(); o.select(); } };
-  size(); PLACES[0][1](); redraw(); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text };
+  size(); PLACES[0][1](); redraw(); connect(); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text };
 }
 const boot = d => setTimeout(() => { let m = d?.marks; if (!m) try { m = JSON.parse(localStorage.getItem(KEY)); } catch { } start(m); }, 60);
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);

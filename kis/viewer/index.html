@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kiş kəndi 3D</title>
-<meta name="claude:search" content="Interactive low-poly 3D model of the village of Kiş on a steep mountainside, with houses, a street wall, a thin pipe and a shop. The viewer rotates and zooms the model, jumps to places, moves along the road with a slider, and draws numbered red or blue marks on it whose coordinates can be copied. A 3D map viewer and annotation tool in Azerbaijani.">
+<meta name="claude:search" content="Interactive low-poly 3D model of the village of Kiş on a steep mountainside, with houses, a street wall, a thin pipe and a shop. The viewer rotates and zooms the model, jumps to places, moves along the road with a slider, and draws numbered red or blue marks on it whose coordinates are saved with the page and can be copied. A 3D map viewer and annotation tool in Azerbaijani.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1d1f1c);--ink:light-dark(#1b1d19,#f3f2ec);--soft:light-dark(#eeece5,#32352f);--red:#d8322c;--blue:#1f6fd6}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -22,7 +22,7 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{
 :focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .c{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-2px;box-shadow:0 0 0 2px #fff}
 label{display:flex;gap:12px;align-items:center;width:100%;font-weight:600}input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--red)}
-#out{width:100%;height:110px;font:16px/1.4 ui-monospace,monospace;background:var(--soft);color:var(--ink);border:0;border-radius:8px;padding:10px}[hidden]{display:none!important}
+#out{width:100%;height:110px;font:16px/1.4 ui-monospace,monospace;background:var(--soft);color:var(--ink);border:0;border-radius:8px;padding:10px}#sync{font-size:14px}#sync:empty{display:none}[hidden]{display:none!important}
 </style></head><body>
 <div id="view"><h1>Kiş kəndi 3D</h1><svg id="ink"></svg><div id="hint" role="status"></div><div id="msg" role="status">Model qurulur, bir neçə saniyə gözləyin…</div>
 <p id="attr">© OpenStreetMap contributors · Relyef: Mapzen Terrain Tiles; SRTM, GMTED2010 – U.S. Geological Survey</p></div>
@@ -30,6 +30,7 @@ label{display:flex;gap:12px;align-items:center;width:100%;font-weight:600}input[
 <div class="row" id="places"></div>
 <label for="ride">Yolla get <input type="range" id="ride" min="0" max="508" value="0"></label>
 <div class="row"><button id="red" aria-pressed="false"><span class="c" style="background:var(--red)"></span>Qırmızı çək</button><button id="blue" aria-pressed="false"><span class="c" style="background:var(--blue)"></span>Göy çək</button><button id="undo" disabled>Geri al</button><button id="clear" disabled>Hamısını sil</button><button id="copy" disabled>İşarələri kopyala</button></div>
+<div id="sync" role="status"></div>
 <textarea id="out" readonly hidden aria-label="İşarələrin mətni"></textarea>
 </div>
 <script type="module" src="../src/viewer.js"></script>
