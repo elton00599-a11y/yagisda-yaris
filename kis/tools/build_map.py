@@ -219,6 +219,8 @@ print(f'OSM oxundan maks sapma {max(LineString(raw+raw[:1]).distance(Point(p)) f
 print(f'binalar {len(B)} (sürüşdürülən {moved}, kiçildilən {shrunk}, atılan {len(dropped)}: {dropped}); yola ən yaxın {min(b["poly"].distance(rl) for b in B):.2f} m; yol üstündə {sum(b["poly"].intersects(rl) for b in B)}')
 from collections import Counter; print(Counter(b['roof'] for b in B), 'digər yol', len(roads))
 f = lambda P: [[round(float(a), 2), round(float(b), 2)] for a, b in P]
+for h in json.load(open(D+'/user_walls.json'))['houses']:                # istifadəçinin seçdiyi evlər
+    min(B, key=lambda b: math.hypot(b['x']-h['near'][0], b['y']-h['near'][1]))['style'] = h['style']
 js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
     center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
     climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop, walls=[{**w, 'pts': f(w['pts'])} for w in UW+JOIN],

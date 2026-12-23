@@ -4,7 +4,7 @@ const q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ an
 const S = new THREE.Scene(), light = addLights(S), cam = new THREE.PerspectiveCamera(55, 1, .3, 5000), ctl = new OrbitControls(cam, R.domElement); let info = {};
 if (q.get('view') === 'houses') {
   const f = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x7d9a55 })); f.receiveShadow = true; S.add(f);
-  const variants = buildVariants(), roofs = ['g', 'g', 'r', 'g', 'b', 'd', 'b', 'g'], C = a => new THREE.Color(a);
+  const variants = buildVariants().filter(v => !v.only), roofs = ['g', 'g', 'r', 'g', 'b', 'd', 'b', 'g'], C = a => new THREE.Color(a);
   f.position.y = -.01; const plan = variants.map((v, i) => ({ vi: i, m: new THREE.Matrix4().makeRotationY(-.42).setPosition((i % 4 - 1.5) * 21, 0, i < 4 ? -13 : 12), wall: C(WALLS[[3, 5].includes(i) ? 'plaster' : i === 2 ? 'brick' : 'stone'][i % 3]), wall2: C(WALLS.brick[0]), roof: C(ROOFS[roofs[i]][0]) }));
   S.add(instanceHouses(variants, plan, makeMaterials())); cam.fov = 38; cam.position.set(-3, 34, 73); ctl.target.set(-3, -2, 0); light(new THREE.Vector3(), 60);
 } else {

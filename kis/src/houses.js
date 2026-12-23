@@ -121,11 +121,11 @@ export const VARIANTS = [
     sides(b, 0, 0, 19, 7, (s, l) => { if (s === 'f') { door(b, -6.6, .45); door(b, 1.2, .45, 1.05, 2.05, 0x41606e); for (const x of [-8.3, -4.6, -2.4, 3.4]) win(b, x, 1, 1, 1.25, { shut: x > -3 ? 0 : 0x6d8a94 }); b.box('wood', 7, 0, .07, 3.1, 2.4, .12, 0x7a5232, 'fix', 'kb'); for (const q of [5.55, 8.45]) b.box('plain', q, 0, .1, .16, 2.4, .2, DWOOD, 'fix', 'kb'); b.box('plain', 7, 2.4, .1, 3.4, .2, .22, DWOOD, 'fix', 'k'); } else rowWin(b, l, 1.1, s === 'k' ? 5 : 1, {}, .9, 1); });
     for (const x of [-6.6, 1.2]) b.at(x, 0, 3.5, 0, () => steps(b, 0, 0, 1.5, 2, .45)); woodpile(b, 4.9, 3.9, 1.1); b.box('wood', -3.5, .38, 3.8, 1.8, .07, .4, 0x99714a); for (const s of [-1, 1]) b.box('plain', -3.5 + s * .7, -.2, 3.8, .09, .6, .34, DWOOD);
     roofGable(b, 'metal', 20, 8.5, 2.9, 2.6, 'wood', 7); chimney(b, -5, 4.1, -.9, 2); chimney(b, 3.4, 4.1, -.9, 2); gutter(b, 20, 8.5, 2.9); } },
-  { name: 'Böyük həyət evi', W: 18, D: 14, st: 2, mats: ['g', 'd'], build(b) {
+  { name: 'Böyük həyət evi', W: 18, D: 14, st: 2, mats: ['g', 'd'], build(b, greyFront = false) {
     walls(b, 'stone', 0, 0, -.6, 17, 3.1, 11.6); walls(b, 'plaster', 0, 3.1, -.6, 17, 3, 11.6, { base: 0, quoin: 0 }); b.box('plain', 0, 3.02, -.6, 17.2, .18, 11.8, 0xd8d0c0);
-    sides(b, 0, -.6, 17, 11.6, (s, l) => { if (s === 'f') { for (const x of [-5.7, 5.7]) { win(b, x - 1.1, 1, 1.2, 1.5); win(b, x + 1.1, 1, 1.2, 1.5); win(b, x - 1.1, 4, 1.2, 1.5, { shut: 0, lintel: 0 }); win(b, x + 1.1, 4, 1.2, 1.5, { lintel: 0 }); } door(b, 0, .4, 1.6, 2.2); door(b, 0, 3.2, 1.3, 2.05, WHITE); } else { rowWin(b, l, 1, s === 'k' ? 5 : 3); rowWin(b, l, 4, s === 'k' ? 5 : 3, { lintel: 0 }); } if (s === 'k') ac(b, 5, 3.3); });
-    b.box('stone', 0, -33, 5.9, 5.4, 33.4, 1.5, 0xc4beb2, 'fix', 'kb'); b.at(0, 0, 6.45, 0, () => steps(b, 0, .15, 2.2, 1, .25)); b.box('wood', 0, 2.95, 5.9, 5.6, .16, 1.6, 0x9c7449);
-    for (const x of [-2.6, -1.25, 1.25, 2.6]) { post(b, x, .4, 6.5, 2.55, WHITE); post(b, x, 3.1, 6.5, 2.95, WHITE); } b.at(0, 0, 6.5, 0, () => rail(b, -2.6, 2.6, 3.1, .95, WHITE)); for (const s of [-1, 1]) b.at(s * 2.6, 0, 5.85, Math.PI / 2, () => rail(b, -.6, .6, 3.1, .95, WHITE));
+    sides(b, 0, -.6, 17, 11.6, (s, l) => { if (s === 'f') { if (greyFront) return; for (const x of [-5.7, 5.7]) { win(b, x - 1.1, 1, 1.2, 1.5); win(b, x + 1.1, 1, 1.2, 1.5); win(b, x - 1.1, 4, 1.2, 1.5, { shut: 0, lintel: 0 }); win(b, x + 1.1, 4, 1.2, 1.5, { lintel: 0 }); } door(b, 0, .4, 1.6, 2.2); door(b, 0, 3.2, 1.3, 2.05, WHITE); } else { rowWin(b, l, 1, s === 'k' ? 5 : 3); rowWin(b, l, 4, s === 'k' ? 5 : 3, { lintel: 0 }); } if (s === 'k') ac(b, 5, 3.3); });
+    if (greyFront) greyFacade(b); else { b.box('stone', 0, -33, 5.9, 5.4, 33.4, 1.5, 0xc4beb2, 'fix', 'kb'); b.at(0, 0, 6.45, 0, () => steps(b, 0, .15, 2.2, 1, .25)); b.box('wood', 0, 2.95, 5.9, 5.6, .16, 1.6, 0x9c7449);
+    for (const x of [-2.6, -1.25, 1.25, 2.6]) { post(b, x, .4, 6.5, 2.55, WHITE); post(b, x, 3.1, 6.5, 2.95, WHITE); } b.at(0, 0, 6.5, 0, () => rail(b, -2.6, 2.6, 3.1, .95, WHITE)); for (const s of [-1, 1]) b.at(s * 2.6, 0, 5.85, Math.PI / 2, () => rail(b, -.6, .6, 3.1, .95, WHITE)); }
     roofHip(b, 'metal', 18, 14, 6.2, 3.2); chimney(b, 4.4, 7.7, -1.5, 2.2); chimney(b, -4.4, 7.7, -1.5, 2.2); gutter(b, 18, 14, 6.2); } },
   { name: 'Daş və kərpic, yan eyvan', W: 14, D: 13, st: 2, mats: ['b', 'r'], build(b) {
     walls(b, 'stone', 0, 0, -.8, 13, 3, 10.4); walls(b, 'brick', -1.6, 3.1, -.8, 9.8, 3, 10.4, { base: 0, quoin: 0, role: 'wall2' }); b.box('wood', 0, 2.98, -.8, 13.1, .14, 10.5, 0x9c7449);
@@ -139,6 +139,22 @@ export const VARIANTS = [
     sides(b, 0, 0, 6, 5, (s) => { if (s === 'f') { b.box('wood', -1, 0, .06, 1.5, 2, .1, 0x7a5232, 'fix', 'kb'); for (const q of [.35, 1.5]) b.box('plain', -1, q, .13, 1.4, .1, .04, DWOOD, 'fix', 'k'); win(b, 1.4, 1, .8, .8); } else if (s !== 'k') win(b, 0, 1, .7, .7); });
     woodpile(b, 1.6, 2.65, 1.6); roofGable(b, 'metal', 7, 6, 2.7, 1.5, 'wood', 5); } },
 ];
+// istifadəçinin işarələdiyi ev: yola baxan üz pəncərəsiz boz divar, terrasın yerində ondan 1.5 dəfə kiçik 4 hissəli boz darvaza (biri qapı)
+function greyFacade(b) {
+  const W = 5.4 / 1.5, H = 6 / 1.5, Z = 5.2, n = 4, s = W / n, L = 0xc6c9ca, F = 0x7c8184;
+  b.box('plaster', 0, -33, Z + .1, 17.25, 39.18, .22, 0xdcdbd7, 'fix', 'kb'); b.box('plain', 0, 6.0, Z + .14, 17.35, .16, .34, 0xb5b5b1, 'fix', 'k');
+  b.at(0, .64, Z + .21, 0, () => {
+    b.box('plain', 0, -4, .02, W + .5, 4.06, .1, 0x7d8184, 'fix', 'k');                      // astana
+    for (const q of [-1, 1]) b.box('plain', q * (W / 2 + .1), 0, .05, .2, H + .2, .16, F, 'fix', 'kb'); b.box('plain', 0, H, .05, W + .4, .2, .16, F, 'fix', 'k');
+    for (let i = 0; i < n; i++) {
+      const c = -W / 2 + s * (i + .5), dr = i === 2; b.box('metal', c, .06, .03, s - .03, H - .06, .06, L, 'fix', 'k');
+      for (const e of [-1, 1]) b.box('plain', c + e * (s / 2 - .04), .06, .07, .07, H - .06, .06, F, 'fix', 'k'); for (const y of [.08, 2.12, H - .1]) b.box('plain', c, y, .07, s - .03, .08, .06, F, 'fix', 'k');
+      if (dr) { b.box('metal', c, .16, .09, s - .2, 1.94, .04, 0xa3abb0, 'fix', 'k'); for (const e of [-1, 1]) b.box('plain', c + e * (s / 2 - .11), .16, .115, .05, 1.94, .03, 0x3f4549, 'fix', 'k'); b.box('plain', c, 2.06, .115, s - .18, .05, .03, 0x3f4549, 'fix', 'k'); b.box('plain', c + s / 2 - .2, 1.02, .14, .05, .2, .05, 0xc9a24a, 'fix', 'k'); }
+      else b.box('plain', c, 1.1, .07, s - .1, .06, .05, F, 'fix', 'k');
+    }
+  });
+}
+VARIANTS.push({ ...VARIANTS[5], name: 'Boz üzlü, darvazalı ev', only: 'boz-darvaza', build(b) { VARIANTS[5].build(b, true); } });
 export const WALLS = { stone: [0xf2e6d0, 0xe6dccb, 0xdcd3c4, 0xf0dcc0], brick: [0xc9785a, 0xb96a50, 0xd48e6a], plaster: [0xf3ead6, 0xe7d9bd, 0xdfe6e0, 0xf0d9c0, 0xd9e2ea] };
 export const ROOFS = { g: [0xa9b2b9, 0x98a2ab, 0xb9c0c4, 0x8d979f, 0xa7b4bd], r: [0xd9653f, 0xc9573a, 0xdb7a52], d: [0x8c3b3e, 0x7d3638], b: [0x7d5a47, 0x6d4d40, 0x8a6650] };
 
@@ -158,11 +174,12 @@ export function planHouses(pads, ground, rand) {
   return pads.map(p => {
     let w = p.w, d = p.d, yaw = p.rot; if (d > w) { [w, d] = [d, w]; yaw += Math.PI / 2; }
     let best = 1e9, vi = 0;
-    VARIANTS.forEach((v, i) => { const a = w / v.W, c = d / v.D, s = Math.max(a, 1 / a) * Math.max(c, 1 / c) * Math.max(a / c, c / a) ** .6 * (v.mats.includes(p.roof) ? 1 : 1.35) * (1 + rand() * .25) * (v.shed && w * d > 75 ? 1.6 : 1); if (s < best) { best = s; vi = i; } });
+    VARIANTS.forEach((v, i) => { if (v.only) return; const a = w / v.W, c = d / v.D, s = Math.max(a, 1 / a) * Math.max(c, 1 / c) * Math.max(a / c, c / a) ** .6 * (v.mats.includes(p.roof) ? 1 : 1.35) * (1 + rand() * .25) * (v.shed && w * d > 75 ? 1.6 : 1); if (s < best) { best = s; vi = i; } });
+    if (p.style) vi = VARIANTS.findIndex(v => v.only === p.style);
     const v = VARIANTS[vi], front = q => { const X = p.x + Math.sin(q) * (d / 2 + 4), Y = p.y - Math.cos(q) * (d / 2 + 4); let m = 99; for (const o of ground.nearRoads(X, Y).values()) m = Math.min(m, o.d); return m; };
     if (front(yaw + Math.PI) < front(yaw)) yaw += Math.PI;                                   // ön tərəf yola baxsın
     const sx = w / v.W, sz = d / v.D, sy = Math.min(1.12, Math.max(.72, Math.sqrt(sx * sz))) * (.96 + rand() * .08);
-    const pick = a => a[rand() * a.length | 0], wm = [3, 5].includes(vi) ? 'plaster' : vi === 2 ? 'brick' : 'stone';
+    const pick = a => a[rand() * a.length | 0], wm = [3, 5, 8].includes(vi) ? 'plaster' : vi === 2 ? 'brick' : 'stone';
     return { vi, m: new THREE.Matrix4().compose(V(p.x, p.h, -p.y), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), yaw), V(sx, sy, sz)),
       wall: new THREE.Color(pick(WALLS[wm])), wall2: new THREE.Color(pick(WALLS.brick)), roof: new THREE.Color(pick(ROOFS[p.roof])) };
   });
