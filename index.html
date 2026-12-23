@@ -950,20 +950,18 @@ $('wheel').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(
 $('wheel').addEventListener('keydown',e=>{const b=e.target.closest('[data-w]');if(!b)return;if(e.key==='Enter'||e.key===' '){e.preventDefault();wheelGo(b.dataset.w)}const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(d){e.preventDefault();const l=[...$('wheel').querySelectorAll('[data-w]')];l[(l.indexOf(b)+d+l.length)%l.length].focus()}});
 $('byeb').onclick=()=>{$('bye').hidden=true;play=true;sound(snd)};
 const openMenu=()=>{menu();$('menu').hidden=false;$('menu').querySelector('.go').focus()};
-/* ───────── Kiş: the menu car spins on the spot, launches down the straight, the screen goes black and the village opens ───────── */
-let kq=null;const KIS_URL='kis-oyun/index.html',kisGo=()=>{try{sessionStorage.setItem('kis-in','1')}catch(e){}location.href=KIS_URL};
+/* ───────── Kiş: the menu car launches from standstill past the camera, the screen goes black and the village opens ───────── */
+let kq=null;const KIS_URL='kis-oyun/index.html',kisGo=()=>{location.href=KIS_URL};
 function kisStart(){if(home!=='main'||kq)return;const l=document.createElement('link');l.rel='prefetch';l.href='kis-oyun/fayl/oyun.js';document.head.append(l);
   if(matchMedia('(prefers-reduced-motion:reduce)').matches){$('fade').classList.add('on');setTimeout(kisGo,800);return}
-  const c=field[0],b=c.b;kq={t:0,s:b.s,lat:b.lat,h:b.h,v:0,c0:cam.position.clone(),l0:hW.clone(),f0:cam.fov,spin:0};home='kis';play=true;slow=1;document.body.classList.add('kisgo');for(const i of['cfg','menu'])$(i).hidden=true}
-function kisRun(dt){const k=kq,c=field[0],b=c.b,T1=.35,T2=2.75;k.t+=dt;const u=clamp((k.t-T1)/(T2-T1),0,1),sp=k.t>T1&&k.t<T2,e=u*u*(3-2*u);let yaw=e*2*Math.PI*2,w=0;
-  if(k.t>=T2){const q=k.t-T2;k.v+=dt*(q<.25?14:34);k.s+=k.v*dt;yaw=Math.sin(q*9)*.16*Math.exp(-q*2.6);b.ang=-Math.sin(q*9)*.22*Math.exp(-q*2.6);w=k.v+22*Math.exp(-q*2)}else{b.ang=sp?.30*Math.sin(Math.min(1,u*5)*Math.PI/2)*(u>.86?-(u-.86)*6:1):0;w=k.t<.12?0:30}
-  const f=at(k.s,k.lat),h=k.t<T2?k.h+yaw:Math.atan2(f.d.x,f.d.z)+yaw,piv=sp?1.15:0,r=k.t<T1?0:piv*Math.min(1,u*6)*Math.min(1,(1-u)*6); // the rear swings around the front axle
-  b.h=h;b.p.x=f.p.x+Math.sin(k.h)*r-Math.sin(h)*r;b.p.z=f.p.z+Math.cos(k.h)*r-Math.cos(h)*r;b.vx=f.d.x*k.v;b.vz=f.d.z*k.v;b.vf=k.v;b.s=k.s;b.a=k.t>=T2?13:4;b.al=sp?16*Math.sin(Math.PI*u):0;pose(c,dt);
-  c.w.forEach((q,j)=>{if(j>1)q.sp.rotation.x+=(w-k.v)/c.K.R*dt});
-  if(k.t>.12&&dt>0){const n=Math.round((sp?95:k.t<T1?50:170)*dt*Math.max(.35,fx.spray)+Math.random());for(let i=0;i<n;i++)for(const x of[1,-1]){const d=V(Math.sin(h),0,Math.cos(h)),sd=V(d.z,0,-d.x),p=c.pos.clone().addScaledVector(d,-c.K.ax-.25).addScaledVector(sd,x*c.K.tx[1]+rr(-.14,.14));p.y=rr(.04,.2);const v=d.clone().multiplyScalar(-rr(3,sp?9:13)).addScaledVector(sd,rr(-2.2,2.2)-(sp?5:0));v.y=rr(.4,2.4);emit(p,v,simT,rr(.55,1.25),rr(.18,.4),rr(.9,1.9),0);if(i%3===0){const v2=v.clone().multiplyScalar(1.5);v2.y=rr(1.5,6);emit(p,v2,simT,rr(.3,.7),rr(.004,.011),.007,1)}}}
-  if(k.t>T2+1.05&&!k.f){k.f=1;$('fade').classList.add('on');setTimeout(kisGo,900)}}
-function shootKis(){const k=kq,c=field[0],e=sstep(0,1,clamp(k.t/.9,0,1)),d=at(k.s*0+c.b.s*0+(k.s0??=k.s),k.lat),n=V(d.d.z,0,-d.d.x),tall=innerWidth<innerHeight,A=d.p.clone().addScaledVector(d.d,6.2).addScaledVector(n,tall?4.6:6.4);A.y=1.25;const lk=c.pos.clone();lk.y=.55;
-  cam.position.lerpVectors(k.c0,A,e);k.l=(k.l??=k.l0.clone()).lerp(lk,k.t<.9?e*.35:.32);cam.up.set(0,1,0);cam.fov=mix(k.f0,tall?62:44,e);cam.lookAt(k.l);ct.copy(k.l);cam.updateProjectionMatrix();cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();cam.updateMatrixWorld();camV.value.set(0,0,0);return false}
+  const c=field[0],b=c.b;kq={t:0,s:b.s,s0:b.s,lat:b.lat,h:b.h,v:0,c0:cam.position.clone(),l0:c.pos.clone().setY(.5),f0:cam.fov};play=true;slow=1;document.body.classList.add('kisgo');$('cfg').hidden=true;$('menu').hidden=true}
+function kisRun(dt){const k=kq,c=field[0],b=c.b,T1=.5;k.t+=dt;const q=k.t-T1;if(q>0){k.v+=dt*Math.min(36,16+q*60);k.s+=k.v*dt}
+  const f=at(k.s,k.lat),th=Math.atan2(f.d.x,f.d.z),sh=q>0?Math.sin(q*15)*.035*Math.exp(-q*3.2):0,h=mix(k.h,k.h+Math.atan2(Math.sin(th-k.h),Math.cos(th-k.h)),sstep(0,.8,q))+sh,w=k.t<.1?0:q<0?26:k.v+20*Math.exp(-q*2.4);
+  b.h=h;b.ang=-sh*1.4;b.p.x=f.p.x;b.p.z=f.p.z;b.vx=f.d.x*k.v;b.vz=f.d.z*k.v;b.vf=k.v;b.s=k.s;b.a=q>0?14:5;b.al=0;b.r=0;pose(c,dt);c.w.forEach((o,j)=>{if(j>1)o.sp.rotation.x+=(w-k.v)/c.K.R*dt});
+  if(k.t>.1&&dt>0){const n=Math.round((q<0?70:190)*dt*Math.max(.35,fx.spray)+Math.random()),d=V(Math.sin(h),0,Math.cos(h)),sd=V(d.z,0,-d.x),wet=U.wet?U.wet.value>.3:true;for(let i=0;i<n;i++)for(const x of[1,-1]){const p=c.pos.clone().addScaledVector(d,-c.K.ax-.25).addScaledVector(sd,x*c.K.tx[1]+rr(-.14,.14));p.y=rr(.04,.2);const v=d.clone().multiplyScalar(-rr(3,12)).addScaledVector(sd,rr(-2.2,2.2));v.y=rr(.4,2.6);emit(p,v,simT,rr(.6,1.4),rr(.18,.4),rr(.9,2.1),0);if(wet&&i%3===0){const v2=v.clone().multiplyScalar(1.5);v2.y=rr(1.5,6);emit(p,v2,simT,rr(.3,.7),rr(.004,.011),.007,1)}}}
+  if(q>.95&&!k.f){k.f=1;$('fade').classList.add('on');setTimeout(kisGo,850)}}
+function shootKis(){const k=kq,c=field[0],e=sstep(0,1,k.t/.75),d=at(k.s0,k.lat),n=V(d.d.z,0,-d.d.x),tall=innerWidth<innerHeight,sg=(k.c0.x-d.p.x)*n.x+(k.c0.z-d.p.z)*n.z>=0?1:-1,A=d.p.clone().addScaledVector(d.d,9.5).addScaledVector(n,sg*(tall?3.4:4.4));A.y=.95;const lk=c.pos.clone();lk.y=.5;
+  cam.position.lerpVectors(k.c0,A,e);k.l=(k.l??=k.l0.clone()).lerp(lk,.45);cam.up.set(0,1,0);cam.fov=mix(k.f0,tall?64:50,e);cam.lookAt(k.l);ct.copy(k.l);cam.updateProjectionMatrix();cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();cam.updateMatrixWorld();camV.value.set(0,0,0);return false}
 $('kisb').onclick=kisStart;addEventListener('pageshow',e=>{if(e.persisted||kq){kq=null;$('fade').classList.remove('on');document.body.classList.remove('kisgo');goHome()}});
 let busy=false;async function go(cl,f){if(busy)return;busy=true;try{await prep(cl)}finally{busy=false;$('load').hidden=true}f()}
 

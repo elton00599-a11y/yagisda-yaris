@@ -3,10 +3,11 @@ import { leftSegs } from './paths.js';
 export const CARS = {
   vaz: { name: 'LADA 2107', m: 1030, hw: .78, hl: 2.05, ax: 1.212, tx: .675, R: .287, P: 82000, acc: 9.6, lock: .56, grip: 1.75, top: 41 },
   niva: { name: 'LADA NİVA', m: 1210, hw: .80, hl: 1.84, ax: 1.10, tx: .705, R: .342, P: 88000, acc: 10.2, lock: .58, grip: 1.95, top: 36 },
+  r34: { name: 'SKYLINE R34', m: 1500, hw: .87, hl: 2.2, ax: 1.3325, tx: .72, R: .3245, P: 150000, acc: 11.4, lock: .56, grip: 1.9, top: 52 },
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function createSim(R, g, map) {
-  const G = 11, world = new R.World({ x: 0, y: -G, z: 0 }), L = g.roads[0], N = L.pts.length, DT = 1 / 120; world.timestep = DT;
+  const G = 11, world = new R.World({ x: 0, y: -G, z: 0 }), DT = 1 / 120; let L = g.roads[0], N = L.pts.length; world.timestep = DT;
   const fixed = world.createRigidBody(R.RigidBodyDesc.fixed()), stat = (d, f = .5) => world.createCollider(d.setFriction(f).setRestitution(.05), fixed);
   { // torpaq
     const M = g.M, st = 640 / (M - 1), V = new Float32Array(M * M * 3), I = new Uint32Array((M - 1) ** 2 * 6); let q = 0;
@@ -31,7 +32,7 @@ export function createSim(R, g, map) {
     const K = CARS[kind], body = world.createRigidBody(R.RigidBodyDesc.dynamic().setCanSleep(false).setLinearDamping(.02).setAngularDamping(.9).setCcdEnabled(true));
     const ix = K.m / 3 * (.6 ** 2 + K.hl ** 2) * .9, iy = K.m / 3 * (K.hw ** 2 + K.hl ** 2) * .85, iz = K.m / 3 * (K.hw ** 2 + .6 ** 2) * 1.6;
     body.setAdditionalMassProperties(K.m, { x: 0, y: .34, z: 0 }, { x: ix, y: iy, z: iz }, { x: 0, y: 0, z: 0, w: 1 }, true);
-    world.createCollider(R.ColliderDesc.roundCuboid(K.hw - .12, .30, K.hl - .12, .12).setTranslation(0, .82, 0).setDensity(0).setFriction(.1).setRestitution(.12), body);
+    world.createCollider(R.ColliderDesc.roundCuboid(K.hw - .12, .25, K.hl - .32, .12).setTranslation(0, .93, 0).setDensity(0).setFriction(.1).setRestitution(.12), body);
     const v = world.createVehicleController(body); v.indexUpAxis = 1; v.setIndexForwardAxis = 2;
     const S0 = .26; for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { v.addWheel({ x: sx * K.tx, y: K.R + S0 - .06, z: sz * K.ax }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, S0, K.R); const i = v.numWheels() - 1; v.setWheelSuspensionStiffness(i, 42); v.setWheelSuspensionCompression(i, 3.4); v.setWheelSuspensionRelaxation(i, 4.6); v.setWheelMaxSuspensionTravel(i, .22); v.setWheelMaxSuspensionForce(i, K.m * 45); v.setWheelFrictionSlip(i, K.grip); v.setWheelSideFrictionStiffness(i, 1); }
     car = { kind, K, body, v, steer: 0, S0, speed: 0, up: 1, air: 0, input: { t: 0, b: 0, s: 0 } }; return car;
@@ -57,7 +58,8 @@ export function createSim(R, g, map) {
   }
   // dövrədəki yer
   function locate(p, last = -1) { let b = 1e9, k = 0; const near = last >= 0; for (let j = near ? -14 : 0; j < (near ? 15 : N); j++) { const i = (((near ? last : 0) + j) % N + N) % N, d = (L.pts[i][0] - p.x) ** 2 + (L.pts[i][1] + p.z) ** 2 + (L.z[i] - p.y) ** 2 * .2; if (d < b) { b = d; k = i; } } return { i: k, d: Math.sqrt(b) }; }
-  return { world, R, DT, N, L, setCar, place, placeRoad, pose, step, locate, rot, box, get car() { return car; }, stat };
+  const down = (x, y, z, len) => { const h = world.castRay(new R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), len, true, R.QueryFilterFlags?.ONLY_FIXED ?? 1); return h ? y - h.timeOfImpact : null; };
+  return { world, R, DT, down, setRoute(r) { L = r.L; N = L.pts.length; }, get N() { return N; }, get L() { return L; }, setCar, place, placeRoad, pose, step, locate, rot, box, get car() { return car; }, stat };
 }
 // bot: xətti izləyir, döngədən əvvəl yavaşlayır
 export function bot(sim, i, k = 1) {

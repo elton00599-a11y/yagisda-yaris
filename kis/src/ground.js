@@ -90,7 +90,7 @@ export function createGround(map, terr) {
   function roadHeight(ri, x, n, z) {
     if (!ri) return z;
     let bt = 1, bz = 0;
-    for (const [k, o] of nearRoads(x, n, ri, 1)) { const t = ss(roads[k].width / 2, roads[k].width / 2 + 6, o.d); if (t < bt) { bt = t; bz = o.z; } }
+    for (const [k, o] of nearRoads(x, n, ri, 1)) { const t = ss(roads[k].width / 2, roads[k].width / 2 + 11, o.d); if (t < bt) { bt = t; bz = o.z; } }
     return bt < 1 ? mix(bz - .03, z, bt) : z;
   }
   const pads = [...map.buildings, { ...map.shop, shop: true }].map(b => ({ ...b, c: Math.cos(b.rot), s: Math.sin(b.rot) }));

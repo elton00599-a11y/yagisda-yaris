@@ -1,9 +1,9 @@
 // Trek əşyaları: start/finiş, checkpoint tağları, döngə işarələri, yol kənarı maneələr
 import * as THREE from 'three'; import { rng } from '../rng.js';
 const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-export function buildTrack(sim, map, g, R) {
+export function buildTrack(sim, route, R) {
   const G = new THREE.Group(), { L, N } = sim, P = i => L.pts[((i % N) + N) % N], Z = i => L.z[((i % N) + N) % N], dir = i => { const a = P(i - 2), b = P(i + 2); return Math.atan2(b[0] - a[0], -(b[1] - a[1])); }, side = (i, l) => { const h = dir(i); return [P(i)[0] + Math.cos(h) * l, Z(i), -P(i)[1] - Math.sin(h) * l]; }; // l>0 sol
-  const cps = map.checkpoints.map(c => { let b = 1e9, k = 0; L.pts.forEach((p, i) => { const d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < b) { b = d; k = i; } }); return k; }), steel = new THREE.MeshLambertMaterial({ color: 0xe8eae8 }), gates = [];
+  const cps = route.cps, steel = new THREE.MeshLambertMaterial({ color: 0xe8eae8 }), gates = [];
   const post = new THREE.BoxGeometry(.14, 5.6, .14);
   [0, ...cps].forEach((i, n) => {
     const q = new THREE.Group(); q.position.set(P(i)[0], Z(i), -P(i)[1]); q.rotation.y = dir(i); for (const s of [-1, 1]) { const m = new THREE.Mesh(post, steel); m.position.set(s * 3.62, 2.2, 0); q.add(m); }
@@ -25,7 +25,7 @@ export function buildTrack(sim, map, g, R) {
   const bodies = [], meshes = KIND.map((K, k) => { const l = items.filter(q => q[2] === k), m = new THREE.InstancedMesh(K.g, new THREE.MeshLambertMaterial({ color: K.c }), l.length); m.frustumCulled = false; l.forEach(([i, lat], j) => { const a = Math.floor(i), f = i - a, p = side(a, lat), q = side(a + 1, lat), x = [0, 1, 2].map(n => p[n] + (q[n] - p[n]) * f), h = dir(a) + (rand() - .5) * .7, pitch = Math.atan2(Z(a + 1) - Z(a - 1), 4), Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, dir(a), 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), h - dir(a))), at = { x: x[0], y: x[1] + K.h / Math.cos(pitch) + .02, z: x[2] };
     const b = sim.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x, at.y, at.z).setRotation(Q).setLinearDamping(.4).setAngularDamping(.6)); sim.world.createCollider(K.d().setMass(K.m).setFriction(1.6).setRestitution(.1), b); b.sleep(); bodies.push({ b, m, j, at, Q, first: true }); }); G.add(m); return m; });
   const M = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), qq = new THREE.Quaternion();
-  return { group: G, cps, gates, bodies, signs, dir,
+  return { show(on) { G.visible = on; for (const o of bodies) o.b.setEnabled(on); }, group: G, cps, gates, bodies, signs, dir,
     sync() { const ch = new Set(); for (const o of bodies) { if (!o.first && o.b.isSleeping()) continue; o.first = false; const p = o.b.translation(), r = o.b.rotation(); M.compose(v.set(p.x, p.y, p.z), qq.set(r.x, r.y, r.z, r.w), one); o.m.setMatrixAt(o.j, M); ch.add(o.m); } ch.forEach(m => { m.instanceMatrix.needsUpdate = true; }); },
     reset() { for (const o of bodies) { o.b.setTranslation(o.at, false); o.b.setRotation(o.Q, false); o.b.setLinvel({ x: 0, y: 0, z: 0 }, false); o.b.setAngvel({ x: 0, y: 0, z: 0 }, false); o.b.sleep(); o.first = true; } },
     mark(next) { gates.forEach((q, n) => { const on = n === next; q.mat.color.setHex(on || !n ? 0xffffff : 0x8a8f92); q.mat.opacity = on || !n ? 1 : .55; }); } };
