@@ -201,13 +201,26 @@ def joins(axis, hw, closed, me, plaster=None):
                 P = Point(p); cl = any(r is not me and r['pts'].distance(P) < ROAD_W/2+.5 for r in roads) or (not closed and LL.distance(P) < LOOP_W/2+.6) or axis.distance(P) < hw+.6
                 if cl: run.append([])
                 else: run[-1].append(p)
+            def into(p, b, m=3.0):                                # ucu evin öz divarına qədər uzat (dam kənarında dayanmasın)
+                l = math.hypot(b['x']-p[0], b['y']-p[1]); return p[0]+(b['x']-p[0])/l*m, p[1]+(b['y']-p[1])/l*m
+            if a[4] and run[0] and run[0][0] == pts[0]: run[0].insert(0, into(pts[0], a[4]))
+            if b[4] and run[-1] and run[-1][-1] == pts[-1]: run[-1].append(into(pts[-1], b[4]))
             for q in run:
                 if len(q) < 2 or LineString(q).length < (1.5 if len(run) == 1 else 4): continue
                 JOIN.append(dict(id=101+len(JOIN), kind='tall', join=True, pts=q if side > 0 else q[::-1], **({'plaster': plaster} if plaster else {})))
 joins(LL, LOOP_W/2, True, None)
 for r in roads:
     if r['osm'] in ('857618271', '857596083') and r['pts'].distance(Point(-60, -100)) < 120: joins(r['pts'], ROAD_W/2, False, r, 'f1e6cf' if r['osm'] == '857618271' else None)
-jl = sum(LineString(w['pts']).length for w in JOIN); print(f'birləşdirici divar: {len(JOIN)} ədəd, {jl:.0f} m; ev içindən keçən:', [w['id'] for w in JOIN if any(LineString(w['pts'][1:-1]).intersects(b['poly'].buffer(-1.2)) for b in B if len(w['pts']) > 3)])
+# mağazaya çatan divarları platformanın kənarı ilə mağazanın öz divarına qədər uzat
+sc, ss_ = math.cos(shop['rot']), math.sin(shop['rot'])
+SH = lambda u, z: (shop['x']+u*sc+z*ss_, shop['y']+u*ss_-z*sc)                 # lokal: +z yola tərəf
+for w in JOIN:
+    for end in (0, -1):
+        dx, dy = w['pts'][end][0]-shop['x'], w['pts'][end][1]-shop['y']; u, z = dx*sc+dy*ss_, dx*ss_-dy*sc
+        if abs(abs(u)-5.2) > 1.2 or not 2 < z < 7: continue
+        g_ = 1 if u > 0 else -1; ext = [SH(g_*5.85, q) for q in np.arange(min(z, 5.2)-.6, 1.3, -1.6)]+[SH(g_*5.85, 1.1), SH(g_*4.6, .5)]
+        w['pts'] = w['pts']+ext if end == -1 else ext[::-1]+w['pts']; w['plaster'] = 'f1e6cf'; print('mağazaya birləşdi:', w['id'])
+jl = sum(LineString(w['pts']).length for w in JOIN); print(f'birləşdirici divar: {len(JOIN)} ədəd, {jl:.0f} m; ev içindən keçən:', [w['id'] for w in JOIN if any(LineString(w['pts'][2:-2]).intersects(b['poly'].buffer(-1.2)) for b in B if len(w['pts']) > 5)])
 N = 9; L = LL.length
 cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]
 # ---- yoxlamalar
