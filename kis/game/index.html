@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Kiş yolu – Yağışda yarış</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#bcd3e6;color:#fff;overflow:hidden;font:600 15px/1.2 "Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}[hidden]{display:none!important}
+button{height:44px;padding:0 14px;border:0;border-radius:3px;background:#101416d9;color:#fff;font:inherit;cursor:pointer}button:hover{background:#2a3237}button[aria-pressed=true]{background:#fff;color:#101416}button:focus-visible{outline:3px solid #ffd23c;outline-offset:2px}.go{background:#c3151c!important}.go:hover{background:#dd2a31!important}
+#times{position:fixed;left:16px;top:16px;background:#101416e0;padding:10px 12px;display:grid;grid-template-columns:auto auto;gap:5px 14px;font-variant-numeric:tabular-nums;min-width:200px}#times b{font-size:20px}#times span{text-align:right}#lt{font-size:20px}#times small{font-size:14px;font-weight:500;color:#cfd6da}
+#map{position:fixed;right:16px;top:72px;width:140px;height:175px;pointer-events:none}
+#spdo{position:fixed;right:16px;bottom:16px;background:#101416e0;padding:9px 16px;text-align:right;font-variant-numeric:tabular-nums}#spd{display:block;font-size:44px;line-height:1}
+#btns{position:fixed;right:16px;top:16px;display:flex;gap:6px}
+#note{position:fixed;left:50%;top:26%;transform:translateX(-50%);background:#101416e0;font-size:22px;padding:10px 20px;white-space:nowrap}#note:empty{display:none}#note.big{background:none;font-size:110px;font-weight:800;text-shadow:0 4px 30px #000a}
+#pad{display:none;position:fixed;left:0;right:0;bottom:0;padding:12px;gap:8px;align-items:end}#pad span{flex:1}#pad button{width:76px;height:88px;padding:0;background:#101416a6;touch-action:none}#pad .gas{height:112px}#pad .dn{background:#fff;color:#101416}
+@media(pointer:coarse){.run #pad{display:flex}#spdo{bottom:138px;padding:6px 12px}#spd{font-size:32px}}
+@media(max-width:600px){#btns{top:auto;bottom:210px;right:10px;flex-direction:column}#times{left:10px;top:10px;min-width:170px}#map{right:10px;top:10px;width:96px;height:120px}}
+@media(max-height:480px){#spdo{bottom:auto;top:16px;right:auto;left:240px}#map{width:100px;height:125px}}
+body.free #times{display:none}
+body:not(.run) :is(#times,#map,#spdo,#btns){display:none}
+.sheet{position:fixed;inset:0;display:grid;place-items:center;align-content:safe center;padding:16px;background:#1014166b;overflow:auto;touch-action:pan-y}.sheet form{background:#101416f2;padding:24px;width:min(520px,100%);display:grid;gap:15px}.sheet button{background:#2b3338}.sheet button[aria-pressed=true]{background:#fff}#menu{place-items:center end;background:none;padding-right:clamp(16px,5vw,80px)}#menu form{width:min(400px,100%)}@media(orientation:portrait){#menu{place-items:end center;align-content:end;padding:16px}}.sheet div{display:flex;flex-wrap:wrap;gap:6px}
+h1{margin:0;font-size:36px;line-height:1.05}p{margin:0;font-weight:500;line-height:1.45;color:#cfd6da}#cars{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(148px,1fr))}#cars button{display:flex;align-items:center;gap:10px;height:48px}#cars i{width:14px;height:22px}
+#rd p{display:flex;justify-content:space-between;width:100%;padding:8px 0;border-top:1px solid #ffffff24;font-variant-numeric:tabular-nums;color:#fff}#rd .best{color:#d08bff}
+#attr{position:fixed;left:0;bottom:0;margin:0;padding:1px 6px;font:500 10px Arial,sans-serif;color:#222;background:#ffffffb0;pointer-events:none}@media(pointer:coarse){#attr{bottom:auto;top:0}#times{top:22px}}
+#msg{position:fixed;inset:0;display:grid;place-items:end center;background:#000;color:#ffffffb0;font-size:17px;padding:40px 24px;text-align:center;transition:opacity 1.3s;z-index:9}#msg.off{opacity:0;pointer-events:none}
+</style></head><body>
+<canvas id="c" aria-label="Kiş kəndində yarış"></canvas>
+<div id="times"><b id="lap"></b><span id="lt"></span><small>Son dövrə</small><small><span id="ll">–</span></small><small>Ən yaxşı dövrə</small><small><span id="bl">–</span></small></div>
+<canvas id="map" width="280" height="350" aria-hidden="true"></canvas><div id="spdo"><strong id="spd">0</strong>km/saat</div>
+<div id="btns"><button id="cam">Kamera</button><button id="rst">Qaytar (R)</button><button id="ps">Fasilə</button></div><div id="note" role="status"></div>
+<div id="pad"><button data-k="l" aria-label="Sola">◀</button><button data-k="r" aria-label="Sağa">▶</button><span></span><button data-k="b">Əyləc</button><button data-k="g" class="gas">Qaz</button></div>
+<div id="menu" class="sheet" hidden><form onsubmit="return false"><h1>Kiş yolu</h1><p>Dik daş yol, dar küçələr, 3 dövrə. Yoxuş 218 m.</p><div id="routes" role="group" aria-label="Marşrut" hidden></div><div id="cars" role="group" aria-label="Maşın"></div><div><button type="button" class="go" id="go">Yarış</button><button type="button" id="ride">Sərbəst sürüş</button><button type="button" data-home>Əsas menyu</button></div><p>Klaviatura: WASD və ya oxlar. Sərbəst sürüşdə vaxt və checkpoint yoxdur, istədiyin yola gir. R yola qaytarır, C kameranı dəyişir, Esc fasilədir.</p></form></div>
+<div id="pause" class="sheet" hidden><form onsubmit="return false"><h1>Fasilə</h1><div><button type="button" class="go" id="res">Davam et</button><button type="button" data-again>Yenidən</button><button type="button" id="snd" aria-pressed="true">Səs</button><button type="button" data-home>Əsas menyu</button></div></form></div>
+<div id="end" class="sheet" hidden><form onsubmit="return false"><h1 id="et"></h1><div id="rd"></div><div><button type="button" class="go" data-again>Yenidən yarış</button><button type="button" id="chg">Maşını dəyiş</button><button type="button" data-home>Əsas menyu</button></div></form></div>
+<p id="attr">© OpenStreetMap contributors · Relyef: Mapzen Terrain Tiles; SRTM, GMTED2010 – U.S. Geological Survey</p><div id="msg">Kiş hazırlanır…</div>
+<script type="module" src="../src/game/main.js"></script></body></html>

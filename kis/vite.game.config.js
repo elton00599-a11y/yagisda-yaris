@@ -1,0 +1,1 @@
+export default { root: 'game', base: './', build: { outDir: process.env.SINAQ || '../../kis-oyun', emptyOutDir: true, assetsDir: 'fayl', assetsInlineLimit: 0, chunkSizeWarningLimit: 6000, rollupOptions: { output: { entryFileNames: 'fayl/oyun.js', chunkFileNames: 'fayl/[name].js', assetFileNames: 'fayl/[name][extname]' } } }, server: { fs: { allow: ['..'] } } };

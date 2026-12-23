@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiş kəndi 3D</title>
+<meta name="claude:search" content="Interactive low-poly 3D model of the village of Kiş on a steep mountainside, with houses, a street wall, a thin pipe and a shop. The viewer drags the map in any direction, rotates and zooms it, jumps to places, moves along the road with a slider, walks or flies freely through it with a joystick, and draws numbered red or blue marks on it whose coordinates are saved with the page and can be copied. A 3D map viewer and annotation tool in Azerbaijani.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1f1c);--ink:light-dark(#1b1d19,#f3f2ec);--soft:light-dark(#eeece5,#32352f);--red:#d8322c;--blue:#1f6fd6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans",system-ui,sans-serif;overflow:hidden}
+#view{position:relative;flex:1;min-height:0;background:#bcd3e6;overflow:hidden}
+canvas,#ink{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}#ink{pointer-events:none}
+h1{position:absolute;left:16px;top:12px;margin:0;font-size:24px;line-height:1.1;background:var(--bg);padding:6px 12px;border-radius:8px;pointer-events:none}
+#msg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg);padding:14px 20px;border-radius:10px;max-width:calc(100% - 32px);text-align:center}
+#msg:empty{display:none}
+#hint{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:15px;text-align:center;pointer-events:none}
+#hint:empty{display:none}
+#pad{position:absolute;inset:auto 0 44px 0;display:flex;justify-content:space-between;align-items:flex-end;padding:0 18px;pointer-events:none}#pad>*{pointer-events:auto}
+#stick{width:124px;height:124px;border-radius:50%;background:#ffffff8c;border:2px solid #fff;display:grid;place-items:center;touch-action:none;user-select:none;-webkit-user-select:none}#knob{width:56px;height:56px;border-radius:50%;background:#1b1d19;pointer-events:none}
+#lift{display:grid;gap:10px}#lift button{width:76px;height:56px;padding:0;background:#fff;color:#1b1d19;touch-action:none;user-select:none;-webkit-user-select:none}
+#walk{background:var(--red);color:#fff}#walk[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.w #hint{bottom:auto;top:66px}
+#attr{position:absolute;right:0;bottom:0;margin:0;padding:1px 6px;font-size:10px;background:#ffffffc0;color:#222}
+#bar{padding:10px 16px max(10px,env(safe-area-inset-bottom));display:grid;gap:8px}
+.row{display:flex;gap:8px;overflow-x:auto;align-items:center}.row>*{flex:none}
+button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.c{display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:8px;vertical-align:-2px;box-shadow:0 0 0 2px #fff}
+label{display:flex;gap:12px;align-items:center;width:100%;font-weight:600}input[type=range]{flex:1;height:44px;margin:0;accent-color:var(--red)}
+#out{width:100%;height:110px;font:16px/1.4 ui-monospace,monospace;background:var(--soft);color:var(--ink);border:0;border-radius:8px;padding:10px}#sync{font-size:14px}#sync:empty{display:none}[hidden]{display:none!important}
+</style></head><body>
+<div id="view"><h1>Kiş kəndi 3D</h1><svg id="ink"></svg><div id="hint" role="status"></div><div id="pad" hidden><div id="stick" role="application" aria-label="Hərəkət"><div id="knob"></div></div><div id="lift"><button id="up">Qalx</button><button id="down">En</button></div></div><div id="msg" role="status">Model qurulur, bir neçə saniyə gözləyin…</div>
+<p id="attr">© OpenStreetMap contributors · Relyef: Mapzen Terrain Tiles; SRTM, GMTED2010 – U.S. Geological Survey</p></div>
+<div id="bar">
+<div class="row" id="places"><button id="turn" aria-pressed="false">Fırlat</button><button id="walk" aria-pressed="false">Sərbəst gəz</button></div>
+<label for="ride">Yolla get <input type="range" id="ride" min="0" max="508" value="0"></label>
+<div class="row"><button id="red" aria-pressed="false"><span class="c" style="background:var(--red)"></span>Qırmızı çək</button><button id="blue" aria-pressed="false"><span class="c" style="background:var(--blue)"></span>Göy çək</button><button id="undo" disabled>Geri al</button><button id="clear" disabled>Hamısını sil</button><button id="copy" disabled>İşarələri kopyala</button></div>
+<div id="sync" role="status"></div>
+<textarea id="out" readonly hidden aria-label="İşarələrin mətni"></textarea>
+</div>
+<script type="module" src="../src/viewer.js"></script>
+</body></html>

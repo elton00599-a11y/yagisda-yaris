@@ -1,6 +1,10 @@
 # Kiş – kənd yarışı
 
-Mərhələ 1: məlumat və 2D plan (`docs/01_plan.png`).
+Oyun: `src/game/`, yığılmış halı repo kökündəki `kis-oyun/` (`npm run game`). Əsas səhifədəki "Kiş" düyməsi onu açır. `npm run check:race` botla dövrə sürüb ilişməni yoxlayır.
+
+Mərhələ 2: relyef, yollar, evlər, dik yol, divar, boru və mağaza. `npm i`, sonra `npm run dev`; `npm run check` yoxlamaları işlədir; `npm run viewer` 3D baxış səhifəsini `dist-viewer/`-ə yığır. Yolun dikliyi: `src/ground.js` → `CLIMB_DEG`.
+
+`?view=houses` – ev modelləri, `?at=50` – dövrədən baxış. Şəkillər `docs/` qovluğundadır.
 
 - `tools/fetch_osm.py`, `tools/fetch_terrain.py` – məlumatı bir dəfə yükləyir (`data/*_raw.json`)
 - `data/ref_buildings_px.txt` – OSM-də olmayan, əl ilə yerləşdirilmiş binalar

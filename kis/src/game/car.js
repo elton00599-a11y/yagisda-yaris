@@ -1,0 +1,21 @@
+// "Yağışda yarış" oyunundakı Lada 2107 və Niva modelləri (oradan çıxarılıb), eyni yan/üst rəngləmə proyeksiyası ilə
+import * as THREE from 'three'; import data from './cars/cars.json';
+import v07s from './cars/vaz-07-side.jpg'; import v07t from './cars/vaz-07-top.jpg'; import v77s from './cars/vaz-77-side.jpg'; import v77t from './cars/vaz-77-top.jpg'; import n21s from './cars/niva-21-side.jpg'; import n21t from './cars/niva-21-top.jpg'; import n4s from './cars/niva-4-side.jpg'; import n4t from './cars/niva-4-top.jpg';
+export const LIST = [{ kind: 'niva', num: '21', name: 'LADA NİVA', css: '#4d6b2f', side: n21s, top: n21t }, { kind: 'vaz', num: '07', name: 'LADA 2107', css: '#e6e5dd', side: v07s, top: v07t }, { kind: 'niva', num: '4', name: 'LADA NİVA', css: '#d8c9a0', side: n4s, top: n4t }, { kind: 'vaz', num: '77', name: 'LADA 2107', css: '#6d1014', side: v77s, top: v77t }];
+const CUT = { vaz: { arch: [.60, .335, .30, 1.212], cut: [.69, .72, -1.38, .84] }, niva: { arch: [.60, .40, .355, 1.10], cut: [.70, .62, -1.78, .96] } };
+const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), cache = {};
+function geo(q) { const p = new Int16Array(raw(q.p).buffer), n = new Int8Array(raw(q.n).buffer), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(p, v => v / 32767 * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(n, v => v / 127), 3)); return g; }
+const geos = k => cache[k] ??= { parts: Object.fromEntries(Object.entries(data[k].parts).map(([n, q]) => [n, geo(q)])), wheel: data[k].wheel.map(geo) };
+const load = new THREE.TextureLoader(), tex = u => { const t = load.load(u); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+export function makeCar(c) {
+  const D = data[c.kind], Q = geos(c.kind), g = new THREE.Group(), body = new THREE.Group(); g.add(body); const F = v => v.toFixed(3), { arch: a, cut: k } = CUT[c.kind], S = (o, x = {}) => new THREE.MeshStandardMaterial({ color: o, roughness: .5, side: THREE.DoubleSide, ...x });
+  const paint = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 70, specular: 0x555555, side: THREE.DoubleSide }), lS = tex(c.side), lT = tex(c.top);
+  paint.onBeforeCompile = s => { s.uniforms.lSide = { value: lS }; s.uniforms.lTop = { value: lT }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vNo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=position;vNo=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP,vNo;uniform sampler2D lSide,lTop;').replace('#include <color_fragment>', `if(abs(vP.x)>${F(a[0])}&&length(vec2(abs(vP.z)-${F(a[3])},vP.y-${F(a[2])}))<${F(a[1])})discard;if(vNo.y>.75&&abs(vP.x)<${F(k[0])}&&vP.z<${F(k[1])}&&vP.z>${F(k[2])}&&vP.y>${F(k[3])}&&vP.y<${F(k[3] + .22)})discard;
+vec3 na=normalize(vNo);float u=(vP.x>0.?2.8-vP.z:vP.z+2.8)/5.6;vec4 sd=texture2D(lSide,vec2(u,(vP.x>0.?.5:0.)+clamp(vP.y/${D.hT.toFixed(2)},0.,.995)*.5)),tp=texture2D(lTop,vec2((2.8-vP.z)/5.6,1.-(vP.x/2.2+.5)));diffuseColor.rgb*=mix(sd.rgb,tp.rgb,smoothstep(.66,.74,abs(na.y)));if(!gl_FrontFacing)diffuseColor.rgb=vec3(.035,.036,.038);`); };
+  const red = new THREE.MeshBasicMaterial({ color: 0x5a0808 }), M = { paint, dark: S(0x0a0b0c, { roughness: .8 }), metal: S(0xaab0b3, { roughness: .3, metalness: .5 }), red, glass: new THREE.MeshPhongMaterial({ color: 0x10181d, shininess: 140, specular: 0x9fb8cc }), lamp: new THREE.MeshBasicMaterial({ color: 0xf6f2e2 }), amber: S(0xc25a08), white: S(0xe4e6e3) };
+  for (const n in Q.parts) body.add(new THREE.Mesh(Q.parts[n], M[n]));
+  const wm = D.wmat.map((m, i) => S(i ? m.c : 0x17181a, { roughness: m.r, metalness: Math.min(.5, m.m) })), wheels = [];
+  for (const [x, z] of [[D.tx[0], D.ax], [-D.tx[0], D.ax], [D.tx[1], -D.ax], [-D.tx[1], -D.ax]]) { const st = new THREE.Group(), sp = new THREE.Group(), inn = new THREE.Group(); if (x < 0) inn.rotation.y = Math.PI; Q.wheel.forEach((w, j) => inn.add(new THREE.Mesh(w, wm[j]))); sp.add(inn); st.add(sp); st.position.set(x, D.R, z); g.add(st); wheels.push({ st, sp }); }
+  return { g, body, wheels, red, R: D.R, brake(on) { red.color.setHex(on ? 0xff1a10 : 0x5a0808); } };
+}
