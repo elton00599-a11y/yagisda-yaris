@@ -14,7 +14,7 @@ function start(saved) {
   const moved = () => { setR(LO); ask(); clearTimeout(idle); idle = setTimeout(() => { setR(HI); ask(); }, 220); }; ctl.addEventListener('change', moved);
   const size = () => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); ask(); }; setR(HI); const ro = new ResizeObserver(size); ro.observe(view);
   const go = (p, t) => { cam.position.copy(p); ctl.target.copy(t); ctl.update(); moved(); }, ride = k => { const p = P(k), t = P(k + 8); p.y += 3; t.y += 1.6; go(p, t); }, shop = (...a) => W.shop.localToWorld(V(...a));
-  const PLACES = [['Ümumi', () => go(V(-190, 230, 470), V(40, 85, -20))], ['Yolayrıcı', () => go(V(75, 40, 228), V(4, 22, 128))], ['Mağaza', () => go(shop(7, 4.2, 14), shop(0, 2.9, 1.5))], ['Boru və divar', () => { $('ride').value = 0; ride(ca - 1); }], ['Sola dönmə', () => { $('ride').value = end - 16 - ca; ride(end - 16); }], ['Yandan', () => go(V(-170, 120, 120), V(20, 110, -20))]];
+  const PLACES = [['Ümumi', () => go(V(-190, 230, 470), V(40, 85, -20))], ['Yolayrıcı', () => go(V(75, 40, 228), V(4, 22, 128))], ['Mağaza', () => go(shop(7, 4.2, 14), shop(0, 2.9, 1.5))], ['Aşağı küçə', () => go(V(-25, 16, 178), V(-62, 9, 192))], ['Boru və divar', () => { $('ride').value = 0; ride(ca - 1); }], ['Sola dönmə', () => { $('ride').value = end - 16 - ca; ride(end - 16); }], ['Yandan', () => go(V(-170, 120, 120), V(20, 110, -20))]];
   PLACES.forEach(([n, f]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = f; $('places').append(b); });
   $('ride').max = P.n ?? W.map.loop.pts.length - 1; $('ride').oninput = e => ride(ca - 1 + +e.target.value);
   // ---- işarələr

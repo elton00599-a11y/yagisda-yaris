@@ -8,7 +8,7 @@ if (q.get('view') === 'houses') {
   f.position.y = -.01; const plan = variants.map((v, i) => ({ vi: i, m: new THREE.Matrix4().makeRotationY(-.42).setPosition((i % 4 - 1.5) * 21, 0, i < 4 ? -13 : 12), wall: C(WALLS[[3, 5].includes(i) ? 'plaster' : i === 2 ? 'brick' : 'stone'][i % 3]), wall2: C(WALLS.brick[0]), roof: C(ROOFS[roofs[i]][0]) }));
   S.add(instanceHouses(variants, plan, makeMaterials())); cam.fov = 38; cam.position.set(-3, 34, 73); ctl.target.set(-3, -2, 0); light(new THREE.Vector3(), 60);
 } else {
-  S.fog = new THREE.Fog(SKY, 500, 3300); const v = buildVillage(), P = v.loopPoint; S.add(v.group); info = { count: v.counts, wall: v.wall.userData };
+  S.fog = new THREE.Fog(SKY, 500, 3300); const v = buildVillage(), P = v.loopPoint; S.add(v.group); info = { count: v.counts, wall: v.wall.userData, walls: v.walls.userData };
   const at = q.get('at'), c = q.get('cam')?.split(',').map(Number);         // ?at=120 -> dövrənin 120-ci nöqtəsindən sürücü baxışı
   if (at !== null) { cam.position.copy(P(+at)).y += 3.2; ctl.target.copy(P(+at + 9)).y += 1.2; light(P(+at + 20), 130); }
   else if (q.get('view') === 'shop') { const k = c || [7, 4.2, 14, 0, 2.9, 1.5]; cam.position.copy(v.shop.localToWorld(new THREE.Vector3(...k.slice(0, 3)))); ctl.target.copy(v.shop.localToWorld(new THREE.Vector3(...k.slice(3)))); light(ctl.target.clone(), 60); }

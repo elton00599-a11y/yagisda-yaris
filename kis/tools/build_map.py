@@ -88,6 +88,8 @@ for w in O['ways']:
         for h in getattr(g, 'geoms', [g]):
             if h.length > 4: roads.append(dict(osm=w['id'], name=w['tags'].get('name'), kind=w['tags']['highway'], width=ROAD_W, pts=h))
 corr = unary_union([LL.buffer(LOOP_W/2+1.2)]+[r['pts'].buffer(ROAD_W/2+0.6) for r in roads])
+def rect0(cx, cy, w, d, a):
+    c, s = math.cos(a), math.sin(a); return [(cx+x*c-y*s, cy+x*s+y*c) for x, y in ((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2))]
 # ---- istifadəçinin işarələdiyi dik yol (qırmızı): yolayrıcı -> şimal döngəsi; solu ilə boru; sağdan gələn yolda mağaza
 idx = lambda x, y: int(np.argmin(np.hypot(loop[:, 0]-x, loop[:, 1]-y)))
 climb = [idx(16, -158), idx(58, 192)]
@@ -98,6 +100,25 @@ corr = corr.union(LineString((loop+left*WALL_OFF)[climb[0]:turn]).buffer(.95))
 i = idx(33, -161); a = math.atan2(-t[i][1], -t[i][0])               # mağaza yolun şimalında, üzü yola
 SD, SW = 12.0, 11.0; q = loop[i]-left[i]*(LOOP_W/2+.9+SD/2)
 shop = dict(x=round(float(q[0]), 2), y=round(float(q[1]), 2), w=SW, d=SD, rot=round(a, 4))
+# ---- istifadəçinin 3D səhifədə çəkdiyi divarlar: yolun kənarına oturdulur, yol həmişə sağda qalır
+UW = []; WC = []
+for w in json.load(open(D+'/user_walls.json'))['walls']:
+    P0 = [Point(p) for p in w['pts']]
+    k, g = min([(-1, LL)]+[(i, r['pts']) for i, r in enumerate(roads)], key=lambda t: sum(t[1].distance(p) for p in P0))
+    hw = (LOOP_W if k < 0 else ROAD_W)/2; s = [g.project(p) for p in P0]; off = hw+1.25; q = []; side = 0
+    def nrm(u):
+        a, b = g.interpolate(max(0, u-1)), g.interpolate(min(g.length, u+1)); l = a.distance(b); return -(b.y-a.y)/l, (b.x-a.x)/l
+    for p, u in zip(P0, s): c = g.interpolate(u); n = nrm(u); side += np.sign((p.x-c.x)*n[0]+(p.y-c.y)*n[1])
+    side = 1 if side > 0 else -1
+    for u in np.arange(min(s), max(s)+.1, 2.0):
+        c = g.interpolate(u); n = nrm(u); x, y = c.x+n[0]*off*side, c.y+n[1]*off*side; pt = Point(x, y)
+        if k >= 0 and LL.distance(pt) < LOOP_W/2+.5: continue
+        if any(i != k and r['pts'].distance(pt) < ROAD_W/2+.4 for i, r in enumerate(roads)): continue
+        if Polygon(rect0(shop['x'], shop['y'], SW+1.2, SD, shop['rot'])).intersects(pt): continue
+        q.append((x, y))
+    if side < 0: q = q[::-1]
+    UW.append(dict(id=w['id'], kind=w['kind'], pts=q)); WC.append(LineString(q).buffer(1.35)); print('divar', w['id'], w['kind'], round(LineString(q).length), 'm')
+AXES = unary_union([LL]+[r['pts'] for r in roads]); WCU = unary_union(WC); corr = corr.union(WCU)
 # ---- binalar
 def rect(cx, cy, w, d, a):
     c, s = math.cos(a), math.sin(a)
@@ -112,14 +133,16 @@ for ln in open(D+'/ref_buildings_px.txt'):
     bad = lambda P: P.intersects(corr) or any(P.buffer(.25).intersects(o) for o in others)
     best = None
     for k in (1, .92, .84, .76, .68, .6):
-        for r in np.arange(0, 5.1, .5):
+        for r in np.arange(0, 11.1 if WCU.distance(Point(x, y)) < 16 else 5.1, .5):
             for t in (np.arange(0, 2*math.pi, math.pi/8) if r else [0]):
                 P = rect(x+r*math.cos(t), y+r*math.sin(t), w*k, d*k, a)
+                if r > 2 and AXES.intersects(LineString([(x, y), P.centroid.coords[0]])): continue   # ev yolun o biri tərəfinə keçməsin
                 if not bad(P): best = (k, r, t, P); break
             if best: break
         if best: break
     if not best or min(w, d)*best[0] < 3.2: dropped.append(ln.strip()); continue
     k, r, t, P = best; moved += r > 0; shrunk += k < 1
+    if r > 5: print(f'  ev ({x:.0f},{y:.0f}) divarın arxasına {r:.1f} m çəkildi, ölçü x{k}')
     B.append(dict(x=x+r*math.cos(t), y=y+r*math.sin(t), w=w*k, d=d*k, rot=a, roof=c, poly=P))
 N = 9; L = LL.length
 cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]
@@ -134,7 +157,7 @@ from collections import Counter; print(Counter(b['roof'] for b in B), 'digər yo
 f = lambda P: [[round(float(a), 2), round(float(b), 2)] for a, b in P]
 js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
     center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
-    climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop,
+    climb=climb, pipe=dict(offset=4.2, r=.11), wall=dict(offset=WALL_OFF, t=WALL_T, end=turn), shop=shop, walls=[{**w, 'pts': f(w['pts'])} for w in UW],
     checkpoints=f([(p.x, p.y) for p in cps]), roads=[{**r, 'pts': f(r['pts'].coords)} for r in roads],
     buildings=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != 'poly'} for b in B],
     areas=[dict(tags=w['tags'], pts=f([nd[i] for i in w['nodes']])) for w in O['ways'] if 'highway' not in w['tags'] and 'building' not in w['tags']])

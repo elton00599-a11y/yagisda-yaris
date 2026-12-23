@@ -46,12 +46,50 @@ function meshes(b, mats) {
   return Object.entries(b.g).map(([k, o]) => { const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', o.p, 3], ['normal', o.n, 3], ['uv', o.uv, 2], ['color', o.c, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); const m = new THREE.Mesh(g, mats[k.split('|')[0]]); m.castShadow = m.receiveShadow = true; return m; });
 }
 // ---------------- divar: yol boyu düzülmüş evlərin küçəyə baxan üzü; yoxuşla pillə-pillə qalxır
-export function buildWall(map, g, mats) {
-  const { offset, t } = map.wall, P = leftPath(map, g, offset, 0), b = new Builder(), rand = rng(21), G = new THREE.Group(); G.name = 'ev_divari';
-  const nr = P.map((p, i) => { const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(c.x - a.x, c.n - a.n); return [(c.n - a.n) / l, -(c.x - a.x) / l]; }); // yola tərəf (sağ)
+// istifadəçi divarı: nöqtələr map.json-dadır, hündürlük yanındakı yoldan götürülür
+function userPath(w, g) {
+  const m = w.pts[w.pts.length >> 1], own = [...g.nearRoads(...m)].sort((a, b) => a[1].d - b[1].d)[0][0];
+  return w.pts.map(([x, n]) => ({ x, n, z: g.nearRoads(x, n).get(own).z, up: false }));
+}
+// hər divarın arxasındakı ev üçün darvaza yeri (nöqtə indeksi)
+function gateSpots(P, pads, gap) {
+  const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].n - P[i - 1].n)); const out = [];
+  pads.filter(b => !b.shop).map(b => { let d = 99, k = 0; P.forEach((p, i) => { const q = Math.hypot(p.x - b.x, p.n - b.y); if (q < d) { d = q; k = i; } }); const a = P[Math.max(0, k - 1)], c = P[Math.min(P.length - 1, k + 1)], left = (c.x - a.x) * (b.y - P[k].n) - (c.n - a.n) * (b.x - P[k].x) > 0; return { d, k, left }; })
+    .filter(o => o.left && o.d < 18).sort((a, b) => a.d - b.d).forEach(o => { const k = Math.min(P.length - 3, Math.max(1, o.k)); if (out.every(i => Math.abs(L[i] - L[k]) >= gap)) out.push(k); });
+  return out;
+}
+const LEAF = [0x3f6250, 0x4d6470, 0x7a3b32, 0x5a4a3a];
+// dəmir darvaza: iki tay, kərpic dirəklər, metal günlük. Lokal +z yola tərəf
+function gate(b, w, h, col, canopy) {
+  for (const s of [-1, 1]) {
+    b.box('metal', s * w / 4, .08, .02, w / 2 - .04, h - .08, .09, col); for (const y of [.2, h * .5, h - .22]) b.box('plain', s * w / 4, y, .09, w / 2 - .1, .08, .06, 0x2f3437);
+    b.box('brick', s * (w / 2 + .24), -3, 0, .48, h + 3.3, .62, 0xb8674a, 'fix', 'b'); b.box('plain', s * (w / 2 + .24), h + .3, 0, .6, .1, .74, 0xcfc8ba); b.box('plain', s * .14, h * .46, .1, .05, .3, .06, 0xc9a24a);
+  }
+  b.box('stone', 0, -3, .06, w, 3.06, .66, 0xc9c2b4); if (canopy) { b.box('wood', 0, h + .02, .3, w + .1, .1, .9, 0x8a5a34); b.box('metal', 0, h + .12, .36, w + .3, .07, 1.15, 0x8a9197); }
+}
+const placeGate = (b, P, nr, k, w, h, col, canopy) => { const y = Math.max(P[k].z, (P[k].z + P[Math.min(P.length - 1, k + 1)].z) / 2); b.at(P[k].x + nr[k][0] * .3, y - .05, -(P[k].n + nr[k][1] * .3), Math.atan2(nr[k][0], -nr[k][1]), () => gate(b, w, h, col, canopy)); };
+// alçaq hasar: daş hörgü, örtük, dirəklər; yolun mailliyi ilə gedir
+export function buildLowWall(P, pads, mats) {
+  const b = new Builder(), G = new THREE.Group(), nr = normals(P), at = (i, d, y) => V(P[i].x + nr[i][0] * d, P[i].z + y, -(P[i].n + nr[i][1] * d)), H = 1.7, gates = gateSpots(P, pads, 14);
+  for (let i = 0; i < P.length - 1; i++) {
+    b.poly('stone', [at(i, .2, -3), at(i + 1, .2, -3), at(i + 1, .2, H), at(i, .2, H)], 0xe2d8c6); b.poly('stone', [at(i + 1, -.2, -9), at(i, -.2, -9), at(i, -.2, H), at(i + 1, -.2, H)], 0xe2d8c6);
+    b.poly('plain', [at(i, .3, H), at(i + 1, .3, H), at(i + 1, .3, H + .12), at(i, .3, H + .12)], 0xb9b2a4); b.poly('plain', [at(i + 1, -.3, H), at(i, -.3, H), at(i, -.3, H + .12), at(i + 1, -.3, H + .12)], 0xb9b2a4); b.poly('plain', [at(i, .3, H + .12), at(i + 1, .3, H + .12), at(i + 1, -.3, H + .12), at(i, -.3, H + .12)], 0xcfc8ba);
+  }
+  P.forEach((p, i) => { if ((i % 3 && i !== P.length - 1) || gates.some(k => Math.abs(k - i) < 2)) return; b.at(p.x, p.z, -p.n, Math.atan2(nr[i][0], -nr[i][1]), () => { b.box('brick', 0, -3, 0, .5, 3 + H + .2, .54, 0xb8674a, 'fix', 'b'); b.box('plain', 0, H + .2, 0, .64, .1, .68, 0xcfc8ba); }); });
+  gates.forEach((k, j) => placeGate(b, P, nr, k, 2.8, 2.15, LEAF[j % 4], false)); G.add(...meshes(b, mats)); G.userData = { gates: gates.length }; return G;
+}
+export function buildUserWalls(map, g, mats) {
+  const G = new THREE.Group(); G.name = 'isarelenmis_divarlar'; G.userData = {};
+  for (const w of map.walls) { const P = userPath(w, g), m = w.kind === 'tall' ? buildWall(map, g, mats, P, w.id * 7) : buildLowWall(P, g.pads, mats); m.name = 'divar_' + w.id; G.userData[w.id] = m.userData; G.add(m); }
+  return G;
+}
+const normals = P => P.map((p, i) => { const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(c.x - a.x, c.n - a.n); return [(c.n - a.n) / l, -(c.x - a.x) / l]; }); // yola tərəf (sağ)
+export function buildWall(map, g, mats, path = null, seed = 21) {
+  const t = map.wall.t, own = !!path, P = path ?? leftPath(map, g, map.wall.offset, 0), b = new Builder(), rand = rng(seed), G = new THREE.Group(); G.name = 'ev_divari'; const gates = own ? gateSpots(P, g.pads, 11) : [];
+  const nr = normals(P);
   const at = (i, d, y) => V(P[i].x + nr[i][0] * d, y, -(P[i].n + nr[i][1] * d));
   const KIND = [['stone', 0xe6dccb], ['plaster', 0xf1e6cf], ['stone', 0xdcd3c4], ['brick', 0xc9785a], ['plaster', 0xdfe6e0], ['stone', 0xf0dcc0]];
-  let k = 0, sec = 0, total = 0;
+  let k = 0, sec = own ? seed % 5 : 0, total = 0;
   while (k < P.length - 1) {
     if (P[k].up) {                                           // yan yol: uzundursa açıq qalır, dalandırsa dəmir darvaza
       let e = k; while (e < P.length - 1 && P[e].up) e++; const s = Math.max(0, k - 1);
@@ -72,13 +110,14 @@ export function buildWall(map, g, mats) {
       b.poly('plain', [at(i, F, y), at(i + 1, F, y), at(i + 1, O, y), at(i, O, y)], 0x5f3d25); b.poly('plain', [at(i, O, y), at(i + 1, O, y), at(i + 1, O, y + .1), at(i, O, y + .1)], 0x8a9197); b.poly('metal', [at(i, O, y + .1), at(i + 1, O, y + .1), at(i + 1, I, y + .42), at(i, I, y + .42)], 0xa9b2b9); b.poly('plain', [at(i + 1, I, y), at(i, I, y), at(i, I, y + .42), at(i + 1, I, y + .42)], 0x8a9197);
       // pəncərələr: sokoldan yuxarıda qalan hündürlüyə görə bir və ya iki sıra
       const A = at(i, F, 0), B = at(i + 1, F, 0), m = A.clone().add(B).multiplyScalar(.5), ry = Math.atan2(-(B.z - A.z), B.x - A.x), g0 = Math.max(P[i].z, P[i + 1].z), room = top - g0;
-      if ((i - k) % 2 === (e - k > 3 ? 1 : 0)) b.at(m.x, 0, m.z, ry, () => { win(b, 0, top - 1.95, .95, 1.25, { lintel: mat === 'plaster' ? 0 : 0xb8674a, shut: sec % 3 === 1 ? 0x4f7a66 : 0 }); if (room > 5.6) win(b, 0, top - 4.5, .95, 1.2, { lintel: mat === 'plaster' ? 0 : 0xb8674a }); });
+      if ((i - k) % 2 === (e - k > 3 ? 1 : 0) && !gates.some(q => q === i || q === i + 1)) b.at(m.x, 0, m.z, ry, () => { win(b, 0, top - 1.95, .95, 1.25, { lintel: mat === 'plaster' ? 0 : 0xb8674a, shut: sec % 3 === 1 ? 0x4f7a66 : 0 }); if (room > 5.6) win(b, 0, top - 4.5, .95, 1.2, { lintel: mat === 'plaster' ? 0 : 0xb8674a }); });
     }
     for (const [j, s] of [[k, 0], [e, 1]]) { const lo = P[j].z - 3, q = [at(j, K, lo), at(j, F, lo), at(j, F, top), at(j, K, top)]; b.poly(mat, s ? q.slice().reverse() : q, col); b.poly(mat, s ? q : q.slice().reverse(), col); const c = [at(j, F + .32, top), at(j, F + .32, top + .1), at(j, K - .1, top + .42), at(j, K - .1, top)]; b.poly('plain', c, 0x8a9197); b.poly('plain', c.slice().reverse(), 0x8a9197); }
     for (let y = P[k].z + .5; y < top - .6; y += .62) { const c = at(k, F, 0), n = Math.round(y / .62) & 1; b.at(c.x, y, c.z, Math.atan2(nr[k][0], -nr[k][1]), () => b.box('brick', .14, 0, -.02, n ? .5 : .34, .5, .16, 0xb8674a, 'fix', 'kb')); }
     k = e;
   }
-  G.add(...meshes(b, mats)); G.userData = { length: Math.round(total), sections: sec }; return G;
+  gates.forEach((q, j) => placeGate(b, P, nr, q, 2.6, 2.3, LEAF[(j + seed) % 4], true));
+  G.add(...meshes(b, mats)); G.userData = { length: Math.round(total), sections: sec, gates: gates.length }; return G;
 }
 // ---------------- mağaza: lokal +z = yola tərəf; bina z -6…1.4, həyət 1.4…6
 const irons = (b, x0, x1, y, h, step = .16) => { const w = x1 - x0, c = (x0 + x1) / 2; b.box('plain', c, y + h - .05, 0, w, .06, .06, WHITE); b.box('plain', c, y + .1, 0, w, .05, .05, WHITE); b.box('plain', c, y + h * .72, 0, w, .035, .04, WHITE); for (let x = x0 + step / 2; x < x1; x += step) b.box('plain', x, y + .1, 0, .028, h - .12, .028, WHITE, 'fix', 'tb'); };
