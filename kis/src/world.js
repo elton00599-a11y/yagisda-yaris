@@ -25,10 +25,11 @@ export function buildTerrain(g, mat) {
     }
     add(P, Cc, `torpaq_${R / Q}_${S / Q}`);
   }
-  const st = g.step, H = g.half, P = [], Cc = [];
-  for (let z = -H; z < H; z += st) for (let x = -H; x < H; x += st) {
-    if (x >= -INNER && x < INNER && z >= -INNER && z < INNER) continue;
-    const q = (i, j) => [i, g.raw(Math.min(i, H - .01), Math.max(-j, -H + .01)), j], a = q(x, z), b = q(x + st, z), d = q(x, z + st), e = q(x + st, z + st); tri(P, Cc, [a, d, b]); tri(P, Cc, [b, d, e]);
+  // ətraf dağlar: 800 m-ə qədər 20 m, uzaqda 80 m şəbəkə
+  const H = g.half, P = [], Cc = [];
+  for (const [st, R, hole, dy] of [[20, 800, INNER, 0], [80, H, 720, -5]]) for (let z = -R; z < R; z += st) for (let x = -R; x < R; x += st) {
+    if (x >= -hole && x < hole && z >= -hole && z < hole) continue;
+    const q = (i, j) => [i, g.raw(Math.min(i, H - .01), Math.max(-j, -H + .01)) + dy, j], a = q(x, z), b = q(x + st, z), d = q(x, z + st), e = q(x + st, z + st); tri(P, Cc, [a, d, b]); tri(P, Cc, [b, d, e]);
   }
   add(P, Cc, 'daglar'); return G;
 }

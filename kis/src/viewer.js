@@ -1,5 +1,5 @@
 // 3D baxış səhifəsi: fırlat, yaxınlaşdır, üstündə işarə çək, koordinatları kopyala
-import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; import { setupRenderer, addLights, buildVillage, SKY } from './scene.js'; import { createWalk } from './walk.js';
+import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; import { setupRenderer, addLights, buildVillage, makeLod, SKY } from './scene.js'; import { createWalk } from './walk.js';
 const $ = i => document.getElementById(i), view = $('view'), V = (x, y, z) => new THREE.Vector3(x, y, z), HEX = { red: 0xd8322c, blue: 0x1f6fd6 }, AD = { red: 'qırmızı', blue: 'göy' }, KEY = 'kis-isareler';
 function start(saved) {
   let R; try { R = new THREE.WebGLRenderer({ antialias: true }); } catch { $('msg').textContent = 'Bu brauzer 3D göstərə bilmir. Başqa brauzerdə açın.'; return; }
@@ -23,11 +23,7 @@ function start(saved) {
   });
   const size = () => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); ask(); }; setR(HI); const ro = new ResizeObserver(size); ro.observe(view);
   // gəzintidə uzaq evlərin xırda detalları (pəncərə, məhəccər) çəkilmir ki, telefonda axıcı olsun
-  const fine = []; W.group.traverse(o => { if (o.isInstancedMesh && /_(plain|glass|brick|wood)_fix$/.test(o.name)) fine.push({ o, m: o.instanceMatrix.array.slice(), n: o.count }); }); let lodAt = null;
-  function lod(far) {
-    const c = cam.position; if (far && lodAt && lodAt.distanceTo(c) < 12) return; lodAt = far ? c.clone() : null;
-    for (const f of fine) { const a = f.o.instanceMatrix.array; let k = 0; for (let i = 0; i < f.n; i++) { const j = i * 16; if (!far || Math.hypot(f.m[j + 12] - c.x, f.m[j + 13] - c.y, f.m[j + 14] - c.z) < far) a.set(f.m.subarray(j, j + 16), 16 * k++); } f.o.count = k; f.o.visible = k > 0; f.o.instanceMatrix.needsUpdate = true; }
-  }
+  const lodF = makeLod(W.group), lod = far => lodF(cam.position, far);
   walk = createWalk({ cam, el: R.domElement, village: W, view, stick: $('stick'), knob: $('knob'), up: $('up'), down: $('down'), drawing: () => mode, onFrame: () => { setR(touch ? LO : HI); lod(150 + walk.state.h * 2); draw(); } });
   function setWalk(on) {
     if (on === walk.state.on) return; $('walk').setAttribute('aria-pressed', on); $('walk').textContent = on ? 'Gəzintidən çıx' : 'Sərbəst gəz'; $('pad').hidden = !on; view.classList.toggle('w', on);
