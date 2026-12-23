@@ -219,7 +219,19 @@ for w in JOIN:
         dx, dy = w['pts'][end][0]-shop['x'], w['pts'][end][1]-shop['y']; u, z = dx*sc+dy*ss_, dx*ss_-dy*sc
         if abs(abs(u)-5.2) > 1.2 or not 2 < z < 7: continue
         g_ = 1 if u > 0 else -1; ext = [SH(g_*5.85, q) for q in np.arange(min(z, 5.2)-.6, 1.3, -1.6)]+[SH(g_*5.85, 1.1), SH(g_*4.6, .5)]
+        if g_ > 0:                                                 # sağda: platformanı dolanmadan qonşu evin küncündən birbaşa mağazanın küncünə
+            loc = lambda q: (q[0]-shop['x'])*sc+(q[1]-shop['y'])*ss_
+            w['pts'] = [q for q in w['pts'] if loc(q) > 6.4]; ext = [SH(5.6, 1.0), SH(4.4, .4)]
         w['pts'] = w['pts']+ext if end == -1 else ext[::-1]+w['pts']; w['plaster'] = 'f1e6cf'; print('mağazaya birləşdi:', w['id'])
+# yolayrıcı: aşağı küçənin divarı ilə dik yolun sol divarı arasındakı künc
+w3 = next(w for w in UW if w['id'] == 3); a_, b_ = w3['pts'][-1], left_runs()[0][0]; print('künc boşluğu', np.round(a_, 1), np.round(b_, 1), round(math.dist(a_, b_), 1), 'm')
+n_ = max(3, round(math.dist(a_, b_)/2)); JOIN.append(dict(id=200, kind='tall', join=True, plaster='f1e6cf', pts=[(a_[0]+(b_[0]-a_[0])*i/n_, a_[1]+(b_[1]-a_[1])*i/n_) for i in range(n_+1)]))
+print('yola məsafə', round(min(LL.distance(LineString(JOIN[-1]['pts']))-LOOP_W/2, min(r['pts'].distance(LineString(JOIN[-1]['pts'])) for r in roads)-ROAD_W/2), 2))
+# alçaq hasarın qonşu evə çatmayan ucu
+w4 = next(w for w in UW if w['id'] == 4)
+for end in (0, -1):
+    q = w4['pts'][end]; h_ = min(B, key=lambda b: b['poly'].distance(Point(q)))
+    if h_['poly'].distance(Point(q)) < 3 and not any(math.dist(q, w['pts'][k]) < .5 for w in JOIN for k in (0, -1)): l_ = math.hypot(h_['x']-q[0], h_['y']-q[1]); e_ = (q[0]+(h_['x']-q[0])/l_*4, q[1]+(h_['y']-q[1])/l_*4); w4['pts'] = [e_]+w4['pts'] if end == 0 else w4['pts']+[e_]; print('hasar 4 evə uzadıldı')
 jl = sum(LineString(w['pts']).length for w in JOIN); print(f'birləşdirici divar: {len(JOIN)} ədəd, {jl:.0f} m; ev içindən keçən:', [w['id'] for w in JOIN if any(LineString(w['pts'][2:-2]).intersects(b['poly'].buffer(-1.2)) for b in B if len(w['pts']) > 5)])
 N = 9; L = LL.length
 cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]

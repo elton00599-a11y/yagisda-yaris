@@ -13,7 +13,7 @@ export function createWalk({ cam, el, village, view, stick, knob, up, down, onFr
     return false;
   }
   function floor(x, n) {
-    const [u, v] = local(sp, x, n); if (Math.abs(u) < 5.5 && Math.abs(v) < 6) return sp.h + .12;
+    const [u, v] = local(sp, x, n); if (Math.abs(u) < 5.5 && v > -5.2 && v < 6) return sp.h + .12;
     let y = g.surface(x, n), m = 9, z = 0; for (const [k, o] of g.nearRoads(x, n)) { const d = o.d - g.roads[k].width / 2; if (d < m) { m = d; z = o.z; } }
     return m <= 0 ? z : m < 1.6 ? Math.max(y, z + (y - z) * m / 1.6) : y;
   }

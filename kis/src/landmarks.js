@@ -127,20 +127,22 @@ export function buildWall(map, g, mats, path = null, seed = 21, spec = {}) {
 const irons = (b, x0, x1, y, h, step = .16) => { const w = x1 - x0, c = (x0 + x1) / 2; b.box('plain', c, y + h - .05, 0, w, .06, .06, WHITE); b.box('plain', c, y + .1, 0, w, .05, .05, WHITE); b.box('plain', c, y + h * .72, 0, w, .035, .04, WHITE); for (let x = x0 + step / 2; x < x1; x += step) b.box('plain', x, y + .1, 0, .028, h - .12, .028, WHITE, 'fix', 'tb'); };
 const FY = 3.35;                                              // ikinci mərtəbənin döşəməsi
 export const SHOP = { name: 'Mağaza', build(b) {
-  const D = 7.2, Z = 1.4 - D / 2, X = -.2;
-  b.box('plain', 0, -3, 0, 11, 3.12, 12, 0xbcb7ab, 'fix', 'b'); walls(b, 'plaster', X, .1, Z, 10, 6.5, D, { quoin: 0 }); b.box('plain', X, .1, Z, 10.1, .45, D + .1, 0x8d8578, 'fix', 'b'); b.box('plain', X, FY - .3, Z, 10.12, .22, D + .12, 0xe2ded2);
+  const D = 7.2, Z = 1.4 - D / 2, X = -.2, DX = 3.35, UX = -4;           // DX: giriş (sağda), UX: yuxarı qapı (solda)
+  b.box('plain', 0, -3, -.4, 11, 3.12, 11.2, 0xbcb7ab, 'fix', 'b'); walls(b, 'plaster', X, .1, Z, 10, 6.5, D, { quoin: 0 }); b.box('plain', X, .1, Z, 10.1, .45, D + .1, 0x8d8578, 'fix', 'b'); b.box('plain', X, FY - .3, Z, 10.12, .22, D + .12, 0xe2ded2);
   b.at(X, 0, 1.4, 0, () => {                                  // vitrin və qapı
-    for (const [x, w] of [[-3.55, 2.3], [2.6, 3.6]]) { b.box('glass', x, .6, .02, w, 1.95, .04, 0x4a6f88, 'fix', 'kbtlr'); for (const s of [-1, 1]) b.box('plain', x + s * w / 2, .55, .05, .09, 2.05, .12, WHITE, 'fix', 'k'); for (const y of [.55, 2.5]) b.box('plain', x, y, .05, w + .1, .1, .12, WHITE, 'fix', 'k'); for (let i = 1; i < Math.round(w / 1.15); i++) b.box('plain', x - w / 2 + i * w / Math.round(w / 1.15), .6, .04, .06, 1.95, .08, WHITE, 'fix', 'ktb'); }
-    b.box('glass', -1, .15, .03, 1.5, 2.35, .05, 0x3b5d74, 'fix', 'kb'); for (const x of [-1.78, -1, -.22]) b.box('plain', x, .12, .06, .1, 2.45, .13, WHITE, 'fix', 'kb'); for (const y of [.14, 1.1, 2.48]) b.box('plain', -1, y, .06, 1.6, .1, .12, WHITE, 'fix', 'k'); for (const s of [-1, 1]) b.box('plain', -1 + s * .14, 1.2, .15, .04, .45, .05, 0x3c4145);
-    win(b, -3.7, FY + 1, 1.4, 1.45, { lintel: 0 }); win(b, .9, FY + 1, 1.4, 1.45, { lintel: 0 }); win(b, -1.6, FY + 1, 1.4, 1.45, { lintel: 0 });
-    b.box('plain', 3.6, FY + .05, .03, .95, 2.15, .07, WHITE, 'fix', 'kb'); b.box('glass', 3.6, FY + 1.1, .075, .65, .9, .03, 0x35506a, 'fix', 'k');
+    for (const [x, w] of [[-3.2, 2.8], [.3, 3.2]]) { b.box('glass', x, .6, .02, w, 1.95, .04, 0x4a6f88, 'fix', 'kbtlr'); for (const s of [-1, 1]) b.box('plain', x + s * w / 2, .55, .05, .09, 2.05, .12, WHITE, 'fix', 'k'); for (const y of [.55, 2.5]) b.box('plain', x, y, .05, w + .1, .1, .12, WHITE, 'fix', 'k'); for (let i = 1; i < Math.round(w / 1.15); i++) b.box('plain', x - w / 2 + i * w / Math.round(w / 1.15), .6, .04, .06, 1.95, .08, WHITE, 'fix', 'ktb'); }
+    b.box('glass', DX, .15, .03, 1.5, 2.35, .05, 0x3b5d74, 'fix', 'kb'); for (const x of [DX - .78, DX, DX + .78]) b.box('plain', x, .12, .06, .1, 2.45, .13, WHITE, 'fix', 'kb'); for (const y of [.14, 1.1, 2.48]) b.box('plain', DX, y, .06, 1.6, .1, .12, WHITE, 'fix', 'k'); for (const s of [-1, 1]) b.box('plain', DX + s * .14, 1.2, .15, .04, .45, .05, 0x3c4145);
+    for (const x of [-1.5, 1.2, 3.8]) win(b, x, FY + 1, 1.4, 1.45, { lintel: 0 });
+    // yuxarı qapı solda, açıqdır
+    b.box('plain', UX, FY + .05, .02, .95, 2.15, .04, 0x1c2024, 'fix', 'kb'); for (const q of [-1, 1]) b.box('plain', UX + q * .52, FY + .05, .05, .1, 2.2, .12, WHITE, 'fix', 'kb'); b.box('plain', UX, FY + 2.2, .05, 1.14, .1, .12, WHITE, 'fix', 'k');
+    b.at(UX - .46, 0, .1, -1.8, () => { b.box('plain', .45, FY + .07, 0, .9, 2.1, .05, WHITE); b.box('glass', .45, FY + 1.1, 0, .6, .85, .07, 0x35506a, 'fix', 'tblr'); b.box('plain', .8, FY + 1, .05, .05, .16, .06, 0xc9a24a); });
   });
   sides(b, X, Z, 10, D, (s, l) => { if (s === 'f') return; for (const x of s === 'k' ? [-3, 0, 3] : [-1.8, 1.8]) { win(b, x, FY + 1, 1.2, 1.4, { lintel: 0 }); if (s === 'k') win(b, x, 1.4, 1, .8, { lintel: 0 }); } if (s === 'l') ac(b, 0, FY + .4); });
   // ağ dəmir balkon
   const B0 = 1.4, B1 = 2.75; b.box('plain', X, FY - .08, (B0 + B1) / 2, 9.9, .12, B1 - B0, 0xe9ebe9); b.box('plain', X, FY - .2, B1 - .05, 9.9, .14, .1, WHITE);
-  for (const x of [-4.9, -2.3, 1.2]) b.box('plain', X + x, .1, B1 - .08, .1, FY - .2, .1, WHITE, 'fix', 'tb');
-  for (const x of [-4.95, -2.5, 0, 2.55]) b.box('plain', X + x, FY, B1 - .05, .07, 1.08, .07, WHITE);
-  const SX = 3.75, SR = 1.08, SZ = B1 + SR - .02;            // pilləkənin mərkəzi
+  for (const x of [-2.2, 2.2, 4.9]) b.box('plain', X + x, .1, B1 - .08, .1, FY - .2, .1, WHITE, 'fix', 'tb');
+  for (const x of [-4.95, -2.5, 0, 2.55, 4.95]) b.box('plain', X + x, FY, B1 - .05, .07, 1.08, .07, WHITE);
+  const SX = -4.1, SR = 1.08, SZ = B1 + SR - .02;            // pilləkənin mərkəzi
   b.at(0, 0, B1 - .05, 0, () => { irons(b, X - 4.95, SX - .5, FY, 1.05); irons(b, SX + .5, X + 4.95, FY, 1.05); }); for (const s of [-1, 1]) b.at(X + s * 4.92, 0, (B0 + B1) / 2, Math.PI / 2, () => irons(b, -(B1 - B0) / 2, (B1 - B0) / 2, FY, 1.05));
   // spiral pilləkən: yuxarı pillə balkona (-z) çıxır, 1.25 dövr
   const n = 17, tot = 1.25 * 2 * Math.PI, A = i => -Math.PI / 2 + (n - i) / n * tot, pt = (a, r, y) => V(SX + Math.cos(a) * r, y, SZ + Math.sin(a) * r), H = i => .12 + (FY - .1) * i / n;
@@ -151,17 +153,14 @@ export const SHOP = { name: 'Mağaza', build(b) {
     for (const f of [0, .5]) { const c = pt(A(i - f), SR, y - f * (FY - .1) / n); b.box('plain', c.x, c.y - .05, c.z, .032, 1.02, .032, WHITE, 'fix', 'tb'); }
     for (const [h, t] of [[.95, .06], [.5, .035]]) { const p = pt(A(i - 1), SR, H(i - 1) + h), e = pt(A(i), SR, H(i) + h); face([p, e, e.clone().setY(e.y + t), p.clone().setY(p.y + t)]); const p2 = pt(A(i - 1), SR - .05, H(i - 1) + h + t), e2 = pt(A(i), SR - .05, H(i) + h + t); face([p.clone().setY(p.y + t), e.clone().setY(e.y + t), e2, p2]); }
   }
-  // öndəki ağ dəmir hasar; qapının önü (x -2.5…0.1) açıqdır
-  for (const [x0, x1] of [[-5.3, -2.6], [.3, 5.3]]) { b.at(0, 0, 5.5, 0, () => irons(b, x0, x1, .12, 1.15)); for (let k = 0, m = Math.max(1, Math.round((x1 - x0) / 1.7)); k <= m; k++) { const x = x0 + (x1 - x0) * k / m; b.box('plain', x, .1, 5.5, .08, 1.28, .08, WHITE); b.box('plain', x, 1.38, 5.5, .13, .06, .13, WHITE); } }
-  for (const s of [-1, 1]) b.at(s * 5.3, 0, 4, Math.PI / 2, () => irons(b, -1.5, 1.5, .12, 1.15));
-  b.box('plain', -1.15, -3, 6.2, 2.7, 2.95, .45, 0xc9c4b8, 'fix', 'kb');
-  // meyvə yeşikləri
-  for (const [i, c] of [0xc8442f, 0xe39a2d, 0x7fa53a].entries()) { const x = -4.5 + i * .8, y = .12; b.box('wood', x, y, 1.95, .7, .5, .55, 0xb48a5c, 'fix', 'b'); for (let k = 0; k < 6; k++) b.box('plain', x - .22 + (k % 3) * .22, y + .47, 1.83 + (k / 3 | 0) * .24, .16, .13, .16, c, 'fix', 'b'); }
+  // ağ dəmir hasar birbaşa vitrinlərin qabağında; giriş qapısının önü açıqdır
+  { const x0 = -5, x1 = 2.05, z = 2.05; b.at(0, 0, z, 0, () => irons(b, x0, x1, .12, 1.15)); for (let k = 0; k <= 4; k++) { const x = x0 + (x1 - x0) * k / 4; b.box('plain', x, .1, z, .08, 1.28, .08, WHITE); b.box('plain', x, 1.38, z, .13, .06, .13, WHITE); } for (const x of [x0, x1]) b.at(x, 0, (z + 1.42) / 2, Math.PI / 2, () => irons(b, -.3, .3, .12, 1.15)); }
+  b.box('plain', 3.1, -3, 5.42, 2.7, 2.95, .45, 0xc9c4b8, 'fix', 'kb');
   roofHip(b, 'metal', 11, 8.2, 6.65, 1.9, { x: X, z: Z }); } };
 export function buildShop(mats) {
   const b = new Builder(); SHOP.build(b);
   const v = { parts: Object.entries(b.g).map(([k, o]) => { const [mat, role] = k.split('|'), g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', o.p, 3], ['normal', o.n, 3], ['uv', o.uv, 2], ['color', o.c, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); return { mat, role, geo: g }; }) };
   const G = instanceHouses([v], [{ vi: 0, m: new THREE.Matrix4(), wall: new THREE.Color(0xf1e6cf), roof: new THREE.Color(0xa9b2b9) }], mats); G.name = 'magaza';
   const c = document.createElement('canvas'); c.width = 512; c.height = 80; const x = c.getContext('2d'); x.fillStyle = '#1f6b4c'; x.fillRect(0, 0, 512, 80); x.strokeStyle = '#fff'; x.lineWidth = 4; x.strokeRect(6, 6, 500, 68); x.fillStyle = '#fff'; x.font = 'bold 52px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MAĞAZA', 256, 43);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .56), new THREE.MeshLambertMaterial({ map: t })); s.position.set(-1.2, 2.86, 2.83); s.name = 'lovhe'; G.add(s); return G;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .56), new THREE.MeshLambertMaterial({ map: t })); s.position.set(1.4, 2.86, 2.83); s.name = 'lovhe'; G.add(s); return G;
 }
