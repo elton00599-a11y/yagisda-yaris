@@ -6,12 +6,21 @@ function start(saved) {
   const touch = matchMedia('(pointer:coarse)').matches, HI = Math.min(devicePixelRatio, touch ? 1.75 : 2), LO = Math.min(HI, 1);
   setupRenderer(R); view.prepend(R.domElement); const S = new THREE.Scene(), light = addLights(S, Math.min(touch ? 2048 : 4096, R.capabilities.maxTextureSize)); S.fog = new THREE.Fog(SKY, 500, 3300);
   const cam = new THREE.PerspectiveCamera(55, 1, .5, 5000), ctl = new OrbitControls(cam, R.domElement), W = buildVillage(), P = W.loopPoint, [ca, cb] = W.map.climb, end = W.map.wall.end; S.add(W.group);
-  ctl.maxPolarAngle = 1.62; ctl.minDistance = 2; ctl.maxDistance = 1300; ctl.zoomToCursor = true; light(V(0, 100, 0), 330); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
+  ctl.maxPolarAngle = 1.62; ctl.minDistance = 2; ctl.maxDistance = 1300; ctl.zoomToCursor = true; ctl.screenSpacePanning = false; light(V(0, 100, 0), 330); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
   const ink = new THREE.Group(); S.add(ink);
   // yalnız dəyişiklik olanda çəkilir; hərəkətdə aşağı, dayananda tam keyfiyyət
   let walk = null, mode = null, queued = false, idle = 0, ratio = 0; const setR = r => { if (r !== ratio) { ratio = r; R.setPixelRatio(r); } };
   const draw = () => { queued = false; cam.near = walk?.state.on ? .25 : Math.max(.4, Math.min(8, cam.position.distanceTo(ctl.target) * .02)); cam.updateProjectionMatrix(); R.render(S, cam); }, ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
   const moved = () => { setR(LO); ask(); clearTimeout(idle); idle = setTimeout(() => { setR(HI); ask(); }, 220); }; ctl.addEventListener('change', moved);
+  // çəkəndə xəritə sürüşür (Google Maps kimi); "Fırlat" basılıdırsa çəkmək modeli fırladır
+  let turning = false, drag = false, tx = 0, tz = 0; const hgt = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 318 ? W.ground.surface(x, -z) : W.ground.raw(x, -z);
+  const setTurn = on => { turning = on; const { ROTATE, PAN } = THREE.MOUSE; ctl.mouseButtons = { LEFT: on ? ROTATE : PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: on ? PAN : ROTATE }; ctl.touches = { ONE: on ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE }; $('turn').setAttribute('aria-pressed', on); }; setTurn(false); $('turn').onclick = () => setTurn(!turning);
+  ctl.addEventListener('start', () => { drag = true; tx = ctl.target.x; tz = ctl.target.z; }); ctl.addEventListener('end', () => { drag = false; });
+  ctl.addEventListener('change', () => {                     // yamacda sürüşəndə kamera torpağın hündürlüyünü izləsin, altına girməsin
+    const t = ctl.target, c = cam.position; if (!ctl.enabled) return;
+    if (drag && (t.x !== tx || t.z !== tz)) { const ex = Math.min(900, Math.max(-900, t.x)) - t.x, ez = Math.min(900, Math.max(-900, t.z)) - t.z; t.x += ex; c.x += ex; t.z += ez; c.z += ez; const d = hgt(t.x, t.z) - hgt(tx, tz); t.y += d; c.y += d; tx = t.x; tz = t.z; }
+    const low = hgt(c.x, c.z) + 1.6 - c.y; if (low > 0) c.y += low;
+  });
   const size = () => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 68 : 55; cam.updateProjectionMatrix(); ask(); }; setR(HI); const ro = new ResizeObserver(size); ro.observe(view);
   // gəzintidə uzaq evlərin xırda detalları (pəncərə, məhəccər) çəkilmir ki, telefonda axıcı olsun
   const fine = []; W.group.traverse(o => { if (o.isInstancedMesh && /_(plain|glass|brick|wood)_fix$/.test(o.name)) fine.push({ o, m: o.instanceMatrix.array.slice(), n: o.count }); }); let lodAt = null;
@@ -71,7 +80,7 @@ function start(saved) {
   el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   const text = () => 'Kiş 3D işarələri (şərq, şimal, hündürlük; metr)\n' + marks.map((m, i) => { const s = Math.ceil(m.p.length / 10), p = m.p.filter((_, k) => k % s === 0 || k === m.p.length - 1); return `${i + 1}. ${AD[m.c]} ${p.length > 1 ? 'xətt' : 'nöqtə'}: ` + p.map(a => `(${a[0]}, ${-a[2]}, ${a[1]})`).join(' '); }).join('\n');
   $('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = 'Kopyalandı'; setTimeout(() => b.textContent = 'İşarələri kopyala', 1800); } catch { const o = $('out'); o.hidden = false; o.value = text(); o.focus(); o.select(); } };
-  size(); PLACES[0][1](); redraw(); connect(); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text, walk, info: R.info };
+  size(); PLACES[0][1](); redraw(); connect(); tip(touch ? 'Bir barmaq: xəritəni sürüşdürür. İki barmaq: yaxınlaşdırır və fırladır.' : 'Sol düymə ilə çəkin: sürüşür. Sağ düymə ilə çəkin: fırlanır. Təkər: yaxınlaşdırır.'); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text, walk, info: R.info, ctl, hgt };
 }
 const boot = d => setTimeout(() => { let m = d?.marks; if (!m) try { m = JSON.parse(localStorage.getItem(KEY)); } catch { } start(m); }, 60);
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
