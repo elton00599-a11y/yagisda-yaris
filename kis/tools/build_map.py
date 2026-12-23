@@ -1,0 +1,129 @@
+"""Xam məlumat -> kis/data/map.json. Lokal koordinat: x şərq, y şimal, metr; (0,0) = skrinşotun mərkəzi."""
+import json, math, os
+import numpy as np
+from scipy.ndimage import gaussian_filter1d, map_coordinates
+from shapely.geometry import LineString, Polygon, Point, box
+from shapely.affinity import translate
+from shapely.ops import unary_union, nearest_points
+D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')
+O = json.load(open(D+'/osm_raw.json')); T = json.load(open(D+'/terrain_raw.json'))
+LAT, LON = O['centerLat'], O['centerLon']; S = 0.431            # m / piksel
+MX = 111320*math.cos(math.radians(LAT)); MY = 111132
+nd = {k: ((v[1]-LON)*MX, (v[0]-LAT)*MY) for k, v in O['nodes'].items()}
+AREA = box(-300, -300, 300, 300); LOOP_W, ROAD_W = 7.0, 6.0
+H = np.array(T['heights'])
+def hgt(x, y): return float(map_coordinates(H, [[(T['half']-y)/T['step']], [(x+T['half'])/T['step']]], order=1)[0])
+
+# ---- yol qrafı
+G = {}
+for w in O['ways']:
+    if 'highway' in w['tags']:
+        for u, v in zip(w['nodes'], w['nodes'][1:]): G.setdefault(u, {})[v] = w['id']; G.setdefault(v, {})[u] = w['id']
+def sp(a, b, ban=()):
+    import heapq
+    q = [(0, a, [a])]; seen = set()
+    while q:
+        d, u, p = heapq.heappop(q)
+        if u in seen: continue
+        seen.add(u)
+        if u == b: return p
+        for v in G[u]:
+            if v not in seen and v not in ban: heapq.heappush(q, (d+math.dist(nd[u], nd[v]), v, p+[v]))
+near = lambda p: min(G, key=lambda i: math.dist(nd[i], p))
+# dövrə (saat əqrəbi istiqamətində): aşağı yolayrıcı -> əyri əsas yol -> şimal-cənub yolu -> meşə yolu -> BİRLƏŞDİRİCİ -> şərq yolu
+W = dict(j=(16, -158), ml=(-22, -34), nl=(59, 18), nt=(68, 123), nn=(51, 201), e=(192, 108), s=(198, -53))
+W = {k: near(v) for k, v in W.items()}
+path = []
+for a, b in [('j', 'ml'), ('ml', 'nl'), ('nl', 'nt'), ('nt', 'nn'), ('nn', 'e')]:
+    path += sp(W[a], W[b], [W[k] for k in W if k not in (a, b)])[:-1]
+path.append(W['e']); back = sp(W['s'], W['j'], [W['e'], W['nl'], W['ml']])
+loopE = {frozenset(e) for q in (path, back) for e in zip(q, q[1:])}
+CONN = [(196, 85), (198, 58), (201, 30), (203, 0), (202.5, -28)]
+raw = [nd[i] for i in path]+CONN+[nd[i] for i in back[:-1]]
+def resample(p, st, closed):
+    p = np.array(p+[p[0]] if closed else p, float); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    n = max(2, round(s[-1]/st)); t = np.linspace(0, s[-1], n+1)
+    if closed: t = t[:-1]
+    return np.c_[np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])]
+def smooth(p, closed, sig=5.0):
+    q = resample(p, 1, closed)
+    if closed: q = gaussian_filter1d(q, sig, axis=0, mode='wrap')
+    else:
+        a, b = q[0].copy(), q[-1].copy(); q = gaussian_filter1d(np.r_[2*a-q[1:16][::-1], q, 2*b-q[-16:-1][::-1]] if len(q) > 16 else q, sig if len(q) > 16 else 1e-6, axis=0)
+        if len(q) > 40: q = q[15:-15]
+        q[0], q[-1] = a, b
+    return resample([tuple(x) for x in q], 2, closed)
+loop = smooth(raw, True)
+def radius(q):
+    a, b, c = np.roll(q, 2, 0), q, np.roll(q, -2, 0); u, v = b-a, c-b
+    da = np.abs((np.arctan2(v[:, 1], v[:, 0])-np.arctan2(u[:, 1], u[:, 0])+math.pi) % (2*math.pi)-math.pi)
+    return (np.hypot(*u.T)+np.hypot(*v.T))/2/np.maximum(da, 1e-6)
+MINR = 9.0                                                         # dar döngələri yalnız yerində yumşalt
+for _ in range(4000):
+    r = radius(loop)
+    if r.min() >= MINR: break
+    m = np.clip(gaussian_filter1d((r < MINR*1.05).astype(float), 3, mode='wrap')*2, 0, 1)[:, None]
+    loop = loop+m*.5*((np.roll(loop, 1, 0)+np.roll(loop, -1, 0))/2-loop)
+loop = resample([tuple(x) for x in loop], 2, True)
+# start: aşağı düz yolun üzərində
+st = int(np.argmin(np.hypot(loop[:, 0]-62, loop[:, 1]+166))); loop = np.roll(loop, -st, axis=0)
+LL = LineString(np.r_[loop, loop[:1]])
+# ---- qalan yollar
+roads = []
+for w in O['ways']:
+    if 'highway' not in w['tags']: continue
+    ch = []; q = w['nodes']; cur = [q[0]]
+    for u, v in zip(q, q[1:]):
+        if frozenset((u, v)) in loopE:
+            if len(cur) > 1: ch.append(cur)
+            cur = [v]
+        else: cur.append(v)
+    if len(cur) > 1: ch.append(cur)
+    for c in ch:
+        p = [nd[i] for i in c]
+        for e in (0, -1):                                          # dövrəyə qoşulan uclar hamarlanmış oxa otursun
+            if c[e] in path or c[e] in back:
+                n = nearest_points(LL, Point(p[e]))[0]; p[e] = (n.x, n.y)
+        g = LineString(smooth(p, False)).intersection(AREA)
+        for h in getattr(g, 'geoms', [g]):
+            if h.length > 4: roads.append(dict(osm=w['id'], name=w['tags'].get('name'), kind=w['tags']['highway'], width=ROAD_W, pts=h))
+corr = unary_union([LL.buffer(LOOP_W/2+1.2)]+[r['pts'].buffer(ROAD_W/2+0.6) for r in roads])
+# ---- binalar
+def rect(cx, cy, w, d, a):
+    c, s = math.cos(a), math.sin(a)
+    return Polygon([(cx+x*c-y*s, cy+x*s+y*c) for x, y in ((-w/2, -d/2), (w/2, -d/2), (w/2, d/2), (-w/2, d/2))])
+B = []; moved = shrunk = 0; dropped = []
+for ln in open(D+'/ref_buildings_px.txt'):
+    if ln[0] == '#' or not ln.strip(): continue
+    px, py, w, d, a, c = ln.split(); px, py, w, d, a = map(float, (px, py, w, d, a))
+    x, y, w, d, a = (px-460.5)*S, (858-py)*S, w*S, d*S, -math.radians(a)
+    others = [b['poly'] for b in B if math.hypot(b['x']-x, b['y']-y) < 40]
+    bad = lambda P: P.intersects(corr) or any(P.buffer(.25).intersects(o) for o in others)
+    best = None
+    for k in (1, .92, .84, .76, .68, .6):
+        for r in np.arange(0, 5.1, .5):
+            for t in (np.arange(0, 2*math.pi, math.pi/8) if r else [0]):
+                P = rect(x+r*math.cos(t), y+r*math.sin(t), w*k, d*k, a)
+                if not bad(P): best = (k, r, t, P); break
+            if best: break
+        if best: break
+    if not best or min(w, d)*best[0] < 3.2: dropped.append(ln.strip()); continue
+    k, r, t, P = best; moved += r > 0; shrunk += k < 1
+    B.append(dict(x=x+r*math.cos(t), y=y+r*math.sin(t), w=w*k, d=d*k, rot=a, roof=c, poly=P))
+N = 9; L = LL.length
+cps = [LL.interpolate(L*i/(N+1)) for i in range(1, N+1)]
+# ---- yoxlamalar
+rad = radius(loop); s = np.hypot(*(np.roll(loop, -1, 0)-loop).T)
+z = np.array([hgt(*p) for p in loop]); gr = np.abs(np.roll(z, -5)-z)/10*100
+rl = unary_union([LL.buffer(LOOP_W/2)]+[r['pts'].buffer(ROAD_W/2) for r in roads])
+print(f'dövrə {L:.0f} m, nöqtə aralığı maks {s.max():.2f} m, qapalı və öz-özünü kəsmir: {LL.is_ring}')
+print(f'OSM oxundan maks sapma {max(LineString(raw+raw[:1]).distance(Point(p)) for p in loop):.1f} m; min radius {rad.min():.1f} m @ {loop[rad.argmin()].round()}; hündürlük {z.min():.0f}-{z.max():.0f} m; maillik maks {gr.max():.0f}% (xam relyef)')
+print(f'binalar {len(B)} (sürüşdürülən {moved}, kiçildilən {shrunk}, atılan {len(dropped)}: {dropped}); yola ən yaxın {min(b["poly"].distance(rl) for b in B):.2f} m; yol üstündə {sum(b["poly"].intersects(rl) for b in B)}')
+from collections import Counter; print(Counter(b['roof'] for b in B), 'digər yol', len(roads))
+f = lambda P: [[round(float(a), 2), round(float(b), 2)] for a, b in P]
+js = dict(attribution=['© OpenStreetMap contributors (ODbL)', 'Terrain Tiles: Mapzen / AWS Open Data; SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 U.S. NOAA'],
+    center=[LAT, LON], units='m; x=şərq, y=şimal', loop=dict(width=LOOP_W, length=round(L, 1), closed=True, pts=f(loop)), connector=f(CONN),
+    checkpoints=f([(p.x, p.y) for p in cps]), roads=[{**r, 'pts': f(r['pts'].coords)} for r in roads],
+    buildings=[{k: (round(v, 3) if isinstance(v, float) else v) for k, v in b.items() if k != 'poly'} for b in B],
+    areas=[dict(tags=w['tags'], pts=f([nd[i] for i in w['nodes']])) for w in O['ways'] if 'highway' not in w['tags'] and 'building' not in w['tags']])
+json.dump(js, open(D+'/map.json', 'w'), ensure_ascii=False, separators=(',', ':'))
