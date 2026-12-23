@@ -6,7 +6,7 @@ function start(saved) {
   const touch = matchMedia('(pointer:coarse)').matches, HI = Math.min(devicePixelRatio, touch ? 1.75 : 2), LO = Math.min(HI, 1);
   setupRenderer(R); view.prepend(R.domElement); const S = new THREE.Scene(), light = addLights(S, Math.min(touch ? 2048 : 4096, R.capabilities.maxTextureSize)); S.fog = new THREE.Fog(SKY, 500, 3300);
   const cam = new THREE.PerspectiveCamera(55, 1, .5, 5000), ctl = new OrbitControls(cam, R.domElement), W = buildVillage(), P = W.loopPoint, [ca, cb] = W.map.climb, end = W.map.wall.end; S.add(W.group);
-  ctl.maxPolarAngle = 1.62; ctl.minDistance = 2; ctl.maxDistance = 1300; ctl.zoomToCursor = true; ctl.screenSpacePanning = false; light(V(0, 100, 0), 330); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
+  ctl.maxPolarAngle = 2.7; ctl.minDistance = 2; ctl.maxDistance = 1300; ctl.zoomToCursor = true; ctl.screenSpacePanning = false; light(V(0, 100, 0), 330); R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true;
   const ink = new THREE.Group(); S.add(ink);
   // yalnız dəyişiklik olanda çəkilir; hərəkətdə aşağı, dayananda tam keyfiyyət
   let walk = null, mode = null, queued = false, idle = 0, ratio = 0; const setR = r => { if (r !== ratio) { ratio = r; R.setPixelRatio(r); } };
@@ -14,7 +14,7 @@ function start(saved) {
   const moved = () => { setR(LO); ask(); clearTimeout(idle); idle = setTimeout(() => { setR(HI); ask(); }, 220); }; ctl.addEventListener('change', moved);
   // çəkəndə xəritə sürüşür (Google Maps kimi); "Fırlat" basılıdırsa çəkmək modeli fırladır
   let turning = false, drag = false, tx = 0, tz = 0; const hgt = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 318 ? W.ground.surface(x, -z) : W.ground.raw(x, -z);
-  const setTurn = on => { turning = on; const { ROTATE, PAN } = THREE.MOUSE; ctl.mouseButtons = { LEFT: on ? ROTATE : PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: on ? PAN : ROTATE }; ctl.touches = { ONE: on ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE }; $('turn').setAttribute('aria-pressed', on); }; setTurn(false); $('turn').onclick = () => setTurn(!turning);
+  const setTurn = on => { turning = on; ctl.mouseButtons = { LEFT: on ? null : THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null }; ctl.touches = { ONE: on ? null : THREE.TOUCH.PAN, TWO: on ? THREE.TOUCH.DOLLY_PAN : THREE.TOUCH.DOLLY_ROTATE }; $('turn').setAttribute('aria-pressed', on); }; setTurn(false); $('turn').onclick = () => setTurn(!turning);
   ctl.addEventListener('start', () => { drag = true; tx = ctl.target.x; tz = ctl.target.z; }); ctl.addEventListener('end', () => { drag = false; });
   ctl.addEventListener('change', () => {                     // yamacda sürüşəndə kamera torpağın hündürlüyünü izləsin, altına girməsin
     const t = ctl.target, c = cam.position; if (!ctl.enabled) return;
@@ -68,6 +68,18 @@ function start(saved) {
   }
   const setMode = c => { mode = mode === c ? null : c; ctl.enabled = !mode && !walk.state.on; clearTimeout(tipT); for (const k in HEX) $(k).setAttribute('aria-pressed', mode === k); $('hint').textContent = mode ? 'Toxunun: nöqtə. Sürüşdürün: xətt. Bitirmək üçün düyməni yenidən basın.' : ''; };
   $('red').onclick = () => setMode('red'); $('blue').onclick = () => setMode('blue'); $('undo').onclick = () => { marks.pop(); redraw(); }; $('clear').onclick = () => { marks = []; redraw(); };
+  // sağ düymə (və ya "Fırlat"): kamera yerində qalır, yalnız baxış dönür; mənzərə siçanın altında qalır, ona görə yavaşdır
+  let turn = null; const hit = e => pick([uv(e)])[0], reach = e => { const h = hit(e); if (!h) return; const f = cam.getWorldDirection(V(0, 0, 0)), d = Math.min(900, Math.max(3, h.sub(cam.position).dot(f))); ctl.target.copy(cam.position).addScaledVector(f, d); };
+  view.addEventListener('pointerdown', e => {                // sürüşmə və yaxınlaşma siçanın altındakı yerin məsafəsinə görə
+    if (e.target !== R.domElement || walk.state.on || mode) return; if (!e.isPrimary) { turn = null; return; }
+    if (e.button === 2 || (turning && e.button === 0)) { turn = { id: e.pointerId, x: e.clientX, y: e.clientY }; R.domElement.setPointerCapture(e.pointerId); } else if (e.button === 0) reach(e);
+  }, true);
+  let wt = 0; view.addEventListener('wheel', e => { if (e.target !== R.domElement || walk.state.on || mode || e.timeStamp - wt < 250) return; wt = e.timeStamp; reach(e); }, { capture: true, passive: true });
+  view.addEventListener('pointermove', e => {
+    if (turn?.id !== e.pointerId) return; const k = cam.fov / view.clientHeight * Math.PI / 180, a = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ'), d = cam.position.distanceTo(ctl.target);
+    a.y += (e.clientX - turn.x) * k; a.x = Math.min(1.1, Math.max(-1.5, a.x + (e.clientY - turn.y) * k)); a.z = 0; turn.x = e.clientX; turn.y = e.clientY; cam.quaternion.setFromEuler(a); ctl.target.copy(cam.position).addScaledVector(cam.getWorldDirection(V(0, 0, 0)), d); ctl.update(); moved();
+  });
+  for (const k of ['pointerup', 'pointercancel']) view.addEventListener(k, e => { if (turn?.id === e.pointerId) turn = null; });
   const el = R.domElement, uv = e => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
   const trace = () => { const w = view.clientWidth, h = view.clientHeight; $('ink').innerHTML = path ? `<polyline points="${path.map(p => p[0] * w + ',' + p[1] * h).join(' ')}" fill="none" stroke="${mode === 'red' ? '#d8322c' : '#1f6fd6'}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>` : ''; };
   el.addEventListener('pointerdown', e => { if (!mode || !e.isPrimary) return; el.setPointerCapture(e.pointerId); path = [uv(e)]; });
@@ -80,7 +92,7 @@ function start(saved) {
   el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   const text = () => 'Kiş 3D işarələri (şərq, şimal, hündürlük; metr)\n' + marks.map((m, i) => { const s = Math.ceil(m.p.length / 10), p = m.p.filter((_, k) => k % s === 0 || k === m.p.length - 1); return `${i + 1}. ${AD[m.c]} ${p.length > 1 ? 'xətt' : 'nöqtə'}: ` + p.map(a => `(${a[0]}, ${-a[2]}, ${a[1]})`).join(' '); }).join('\n');
   $('copy').onclick = async () => { const b = $('copy'); try { await navigator.clipboard.writeText(text()); b.textContent = 'Kopyalandı'; setTimeout(() => b.textContent = 'İşarələri kopyala', 1800); } catch { const o = $('out'); o.hidden = false; o.value = text(); o.focus(); o.select(); } };
-  size(); PLACES[0][1](); redraw(); connect(); tip(touch ? 'Bir barmaq: xəritəni sürüşdürür. İki barmaq: yaxınlaşdırır və fırladır.' : 'Sol düymə ilə çəkin: sürüşür. Sağ düymə ilə çəkin: fırlanır. Təkər: yaxınlaşdırır.'); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text, walk, info: R.info, ctl, hgt };
+  size(); PLACES[0][1](); redraw(); connect(); tip(touch ? 'Bir barmaq: xəritəni sürüşdürür. İki barmaq: yaxınlaşdırır və fırladır.' : 'Sol düymə ilə çəkin: sürüşür. Sağ düymə ilə çəkin: olduğunuz yerdə dönürsünüz. Təkər: yaxınlaşdırır.'); requestAnimationFrame(() => requestAnimationFrame(() => { $('msg').textContent = ''; window.READY = { triangles: R.info.render.triangles }; })); window.KIS = { cam, pick, ground: W.ground, text, walk, info: R.info, ctl, hgt };
 }
 const boot = d => setTimeout(() => { let m = d?.marks; if (!m) try { m = JSON.parse(localStorage.getItem(KEY)); } catch { } start(m); }, 60);
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
